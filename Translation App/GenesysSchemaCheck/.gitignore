@@ -1,0 +1,7 @@
+# bin/ and obj/ are already ignored at the repository root. These patterns are here
+# because this project's build copies the licensed GENESYS, Sentinel and Roslyn
+# assemblies beside its executable, and they must never be committed.
+Vitech.*.dll
+hasp_*.dll
+apidsp_*.dll
+Microsoft.CodeAnalysis*.dll

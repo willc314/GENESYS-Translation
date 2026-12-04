@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Reads a GENESYS project's schema through the Client API and reports how each
+       class the Translation Tool needs can be reached. Written to answer one
+       question: is CM-2 implementable, and is V-13 a test that can be run?
+
+       The GENESYS assemblies are licensed and are not in this repository. Point
+       GenesysDir at a local installation, the same property Pentateuch.Genesys uses:
+           dotnet build "-p:GenesysDir=C:\Program Files\Vitech\GENESYS 2026 University Edition"
+       or set an environment variable of the same name. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>GenesysSchemaCheck</RootNamespace>
+    <AssemblyName>GenesysSchemaCheck</AssemblyName>
+    <Nullable>disable</Nullable>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- GenesysDir is the name Pentateuch.Genesys already uses in this repository;
+         GenesysInstallDir is accepted too. Either is taken with or without a trailing
+         slash, because passing one on a command line is awkward: a value ending "...\"
+         lets the backslash escape the closing quote. -->
+    <_GenesysDir Condition="'$(GenesysDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == '' And '$(GenesysInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysInstallDir)'))</_GenesysDir>
+    <HasGenesys Condition="'$(_GenesysDir)' != '' And Exists('$(_GenesysDir)Vitech.Genesys.Client.dll')">true</HasGenesys>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <Reference Include="Vitech.Genesys"><HintPath>$(_GenesysDir)Vitech.Genesys.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Client"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Common"><HintPath>$(_GenesysDir)Vitech.Genesys.Common.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Logging"><HintPath>$(_GenesysDir)Vitech.Genesys.Logging.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Random"><HintPath>$(_GenesysDir)Vitech.Genesys.Random.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License"><HintPath>$(_GenesysDir)Vitech.Genesys.License.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License.Provider"><HintPath>$(_GenesysDir)Vitech.Genesys.License.Provider.dll</HintPath></Reference>
+  </ItemGroup>
+
+  <!-- Sentinel's managed wrapper comes across as an assembly reference, but it
+       P/Invokes native libraries MSBuild does not track; without these the licence
+       call fails with HaspDotNetDllBroken. Globbed rather than named because the
+       suffix is Vitech's vendor code. Vitech's own API samples ship all of these
+       beside their executables. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <None Include="$(_GenesysDir)hasp_windows*.dll;$(_GenesysDir)apidsp_windows*.dll;$(_GenesysDir)Vitech.Genesys*.dll;$(_GenesysDir)Microsoft.CodeAnalysis*.dll;$(_GenesysDir)System.Collections.Immutable.dll;$(_GenesysDir)System.Reflection.Metadata.dll;$(_GenesysDir)System.Composition*.dll;$(_GenesysDir)System.Threading.Tasks.Extensions.dll;$(_GenesysDir)System.Runtime.CompilerServices.Unsafe.dll;$(_GenesysDir)System.Text.Encoding.CodePages.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+
+  <Target Name="ReportGenesysFound" BeforeTargets="CoreCompile" Condition="'$(HasGenesys)' == 'true'">
+    <Message Importance="high" Text="GENESYS Client API found at $(_GenesysDir)" />
+  </Target>
+
+  <!-- An error, not a warning: unlike the main tool, this program is nothing without
+       the vendor assemblies, and a build that quietly produced an empty executable
+       would be indistinguishable from a working one. -->
+  <Target Name="RequireGenesys" BeforeTargets="CoreCompile" Condition="'$(HasGenesys)' != 'true'">
+    <Error Text="Set GenesysDir (or GenesysInstallDir) to a GENESYS installation containing Vitech.Genesys.Client.dll. Given GenesysDir='$(GenesysDir)' GenesysInstallDir='$(GenesysInstallDir)', resolved to '$(_GenesysDir)'." />
+  </Target>
+
+</Project>
