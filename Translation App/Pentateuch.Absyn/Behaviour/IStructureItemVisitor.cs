@@ -2,7 +2,7 @@ namespace Pentateuch.Absyn.Behaviour;
 
 /// <summary>
 /// An operation over a behaviour tree. Twelve methods, eight for the constructs of
-/// <c>C-11</c> and four for the branch kinds that hold them, with no default case,
+/// C-11 and four for the branch kinds that hold them, with no default case,
 /// so adding a case or forgetting one is a compile error in every translation
 /// instead of silently failing.
 /// </summary>
