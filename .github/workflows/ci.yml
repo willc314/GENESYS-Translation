@@ -1,0 +1,75 @@
+name: CI
+
+# Builds what can be built without a GENESYS installation.
+#
+# Two of the four projects are deliberately NOT built here:
+#
+#   Pentateuch.Genesys    net48, references the Vitech Client API assemblies
+#   GenesysSchemaCheck    net48, same
+#
+# Those assemblies are licensed, are not in this repository, and must never be
+# committed, so no runner can resolve them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: Build and test
+    # ubuntu because the two buildable projects target netstandard2.0 and net10.0, which compile anywhere.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: No licensed assemblies committed
+        run: |
+          found=$(git ls-files | grep -iE '(^|/)(Vitech\.[^/]*|hasp_[^/]*|apidsp_[^/]*)\.dll$' || true)
+          if [ -n "$found" ]; then
+            echo "::error::Licensed GENESYS assemblies are tracked in this repository:"
+            echo "$found"
+            echo "Remove them from git history before pushing further."
+            exit 1
+          fi
+          echo "None tracked."
+
+      - name: Restore
+        working-directory: Translation App
+        run: |
+          dotnet restore Pentateuch.Absyn/Pentateuch.Absyn.csproj
+          dotnet restore Pentateuch.Translator/Pentateuch.Translator.csproj
+
+      - name: Build Pentateuch.Absyn
+        working-directory: Translation App
+        run: dotnet build Pentateuch.Absyn/Pentateuch.Absyn.csproj --configuration Release --no-restore
+
+      - name: Build Pentateuch.Translator
+        working-directory: Translation App
+        run: dotnet build Pentateuch.Translator/Pentateuch.Translator.csproj --configuration Release --no-restore
+
+      # Runs nothing today and starts working when a test project exists
+      - name: Test
+        working-directory: Translation App
+        run: |
+          projects=$(find . -name '*.csproj' | grep -iE 'tests?\.csproj$' || true)
+          if [ -z "$projects" ]; then
+            echo "No test projects yet. Add one named *.Tests.csproj and this step runs it."
+            exit 0
+          fi
+          echo "$projects" | while read -r p; do
+            echo "== $p"
+            dotnet test "$p" --configuration Release
+          done
+
+      - name: Formatting (advisory)
+        continue-on-error: true
+        working-directory: Translation App
+        run: |
+          dotnet format Pentateuch.Absyn/Pentateuch.Absyn.csproj --verify-no-changes --verbosity diagnostic
+          dotnet format Pentateuch.Translator/Pentateuch.Translator.csproj --verify-no-changes --verbosity diagnostic
