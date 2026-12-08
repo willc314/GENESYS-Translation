@@ -1,0 +1,7 @@
+# GitHub Actions runs these as shell scripts on Linux. A CRLF file there gives
+# every line a trailing carriage return, so `exit 0` becomes `exit 0\r` and
+# arguments get a stray character on the end. Store them with LF whatever the
+# working tree looks like on Windows.
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.sh    text eol=lf

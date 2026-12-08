@@ -3,4 +3,5 @@
   <Project Path="Pentateuch.Genesys/Pentateuch.Genesys.csproj" />
   <Project Path="Pentateuch.Translator/Pentateuch.Translator.csproj" />
   <Project Path="GenesysSchemaCheck/GenesysSchemaCheck.csproj" />
+  <Project Path="Pentateuch.Absyn.Tests/Pentateuch.Absyn.Tests.csproj" />
 </Solution>

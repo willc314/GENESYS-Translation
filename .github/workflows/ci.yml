@@ -28,6 +28,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
       - name: No licensed assemblies committed
         run: |
           found=$(git ls-files | grep -iE '(^|/)(Vitech\.[^/]*|hasp_[^/]*|apidsp_[^/]*)\.dll$' || true)
@@ -53,18 +54,18 @@ jobs:
         working-directory: Translation App
         run: dotnet build Pentateuch.Translator/Pentateuch.Translator.csproj --configuration Release --no-restore
 
-      # Runs nothing today and starts working when a test project exists
+      # Found by what they reference, so a project named off-pattern is not skipped in silence
       - name: Test
         working-directory: Translation App
         run: |
-          projects=$(find . -name '*.csproj' | grep -iE 'tests?\.csproj$' || true)
+          projects=$(grep -rl --include='*.csproj' 'Microsoft.NET.Test.Sdk' . || true)
           if [ -z "$projects" ]; then
-            echo "No test projects yet. Add one named *.Tests.csproj and this step runs it."
+            echo "No test projects found."
             exit 0
           fi
-          echo "$projects" | while read -r p; do
-            echo "== $p"
-            dotnet test "$p" --configuration Release
+          echo "$projects" | while read -r project; do
+            echo "== $project"
+            dotnet test "$project" --configuration Release
           done
 
       - name: Formatting (advisory)
