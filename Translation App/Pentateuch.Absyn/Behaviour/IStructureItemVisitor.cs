@@ -51,10 +51,20 @@ public abstract class StructureWalker : IStructureItemVisitor<bool>
     protected virtual void OnKillStatusBranch(KillStatusBranch branch) { }
     protected virtual void OnExitBranch(ExitBranch branch) { }
 
+    /// <summary>
+    /// Called around the branches a construct holds, the counterpart of
+    /// EnterBranch and LeaveBranch. Without these a walker cannot tell that a
+    /// branch sits inside the construct that owns it, only that it came after.
+    /// </summary>
+    protected virtual void EnterConstruct(StructureItem item) { }
+    protected virtual void LeaveConstruct(StructureItem item) { }
+
     /// <summary>Walk the branches a construct holds.</summary>
     private bool Descend(StructureItem item)
     {
+        EnterConstruct(item);
         foreach (var branch in item.Branches) branch.Accept(this);
+        LeaveConstruct(item);
         return true;
     }
 

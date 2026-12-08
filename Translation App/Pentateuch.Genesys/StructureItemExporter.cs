@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,7 +11,6 @@ namespace Pentateuch.Genesys
     /// Implements the IStructureItemVisitor interface to facilitate operating on each concrete structure item
     /// in a polymorphic manner.
     /// </summary>
-    /// <seealso cref="Vitech.Genesys.Client.IStructureItemVisitor" />
     internal class StructureItemExporter : IStructureItemVisitor
     {
         int Indent { get; set; }

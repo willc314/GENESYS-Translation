@@ -62,7 +62,7 @@ public class FunctionItem : StructureItem
     /// </summary>
     public bool IsRecursiveReference { get; set; }
 
-    /// <summary>Empty for an ordinary action; one per outcome where this is a decision.</summary>
+    /// <summary>Empty for an ordinary action, and one per outcome where this is a decision.</summary>
     public List<ExitBranch> Exits { get; } = new();
 
     public override IReadOnlyList<Branch> Branches => Exits;
@@ -152,7 +152,7 @@ public class IterateItem : StructureItem
 {
     public IterateItem(string? domain) => Domain = domain;
 
-    /// <summary>What is iterated over, such as <c>order in orders</c>.</summary>
+    /// <summary>What is iterated over, such as order in orders.</summary>
     public string? Domain { get; set; }
 
     public StructureBranch Body { get; set; } = new();

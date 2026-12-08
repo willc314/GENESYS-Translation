@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Vitech.Genesys.Client;
 using Vitech.Genesys.Common;
+using Pentateuch.Absyn.Behaviour;
 
 namespace Pentateuch.Genesys
 {
@@ -76,6 +77,28 @@ namespace Pentateuch.Genesys
                 foreach (IStructureItem item in structure.GetItems<IStructureItem>())
                 {
                     item.Accept(exporter);
+                }
+
+                // The same traversal again, building the shared vocabulary instead of
+                // printing. Showing both puts what GENESYS reported beside what we built
+                // from it, so a disagreement is visible rather than assumed.
+                var reader = new StructureReader();
+                foreach (IStructureItem item in structure.GetItems<IStructureItem>())
+                {
+                    item.Accept(reader);
+                }
+
+                var assembled = StructureAssembler.Assemble(reader.Items, entity.Name);
+
+                Console.WriteLine();
+                Console.WriteLine("The same structure as Pentateuch.Absyn:");
+                Console.Write(StructurePrinter.Print(assembled.Root));
+
+                if (assembled.Diagnostics.Count > 0)
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("Not mapped:");
+                    foreach (var diagnostic in assembled.Diagnostics) Console.WriteLine("  " + diagnostic);
                 }
 
                 Console.WriteLine();

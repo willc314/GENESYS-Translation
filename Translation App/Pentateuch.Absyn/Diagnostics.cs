@@ -43,7 +43,7 @@ public class Diagnostic
         Message = message;
     }
 
-    /// <summary>Stable identifier, for example <c>CA8-MULTI-LEVEL-EXIT</c>.</summary>
+    /// <summary>Stable identifier, for example CA8-MULTI-LEVEL-EXIT.</summary>
     public string Code { get; }
 
     public Severity Severity { get; }

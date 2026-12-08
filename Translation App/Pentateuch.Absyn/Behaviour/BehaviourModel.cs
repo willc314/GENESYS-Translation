@@ -23,7 +23,7 @@ public enum DecompositionStatus
     Leaf,
     /// <summary>Further from the entry point than the depth asked for (CA-3.2).</summary>
     BeyondDepth,
-    /// <summary>Its control flow does not reduce to nested constructs; the diagnostics say which construct was responsible (CA-8).</summary>
+    /// <summary>Its control flow does not reduce to nested constructs. The diagnostics say which construct was responsible (CA-8).</summary>
     NotReducible,
     /// <summary>No source was available to decompose.</summary>
     External
@@ -67,7 +67,7 @@ public class FunctionDefinition
     /// <summary>
     /// Key that stays the same from one run to the next, so a later run can tell
     /// that this diagram node and that method are the same thing. For a method, the
-    /// documentation comment id; for an action, that id plus the block. 
+    /// documentation comment id. For an action, that id plus the block. 
     /// Deliberately separate from the name, so renaming for legibility cannot unmatch it
     /// </summary>
     public string Id { get; }
