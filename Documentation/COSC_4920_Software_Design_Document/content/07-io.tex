@@ -1,0 +1,423 @@
+\chapter{Input and Output Specifications}
+\label{ch:io}
+
+The tool has no user interface beyond a command line and no database of its own
+(Section~\ref{sec:components-stores}), so what it takes in and emits is the whole
+of its external contract. Everything here is specified from the code that
+produces it, and the specimens are actual output rather than illustrations.
+
+\section{Invocation}
+\label{sec:io-invocation}
+
+\subsection{The GENESYS Reader}
+
+\begin{specimen}
+Pentateuch.Genesys [project] [entity]
+\end{specimen}
+
+Two positional arguments, both optional.
+
+\begin{longtable}{L{0.14\textwidth}L{0.40\textwidth}L{0.36\textwidth}}
+	\caption{Arguments to the GENESYS reader}\label{tab:args-genesys}\\
+	\toprule
+	\textbf{Argument} & \textbf{Meaning} & \textbf{Default} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Argument} & \textbf{Meaning} & \textbf{Default} \\
+	\midrule
+	\endhead
+
+	\code{project} & The name of the project to open, as GENESYS lists it &
+	\code{SAMPLE: Fast Food} \\
+	\addlinespace
+	\code{entity} & The name of the entity whose structure to read. Must be a
+	processing unit, since only those carry a structure &
+	\code{Operate FF Restaurant} \\
+	\bottomrule
+\end{longtable}
+
+\subsection{The Schema Check}
+
+\begin{specimen}
+GenesysSchemaCheck --project NAME [--user U] [--password P]
+                   [--class X]... [--all]
+\end{specimen}
+
+\begin{longtable}{L{0.16\textwidth}L{0.74\textwidth}}
+	\caption{Arguments to the schema check}\label{tab:args-schema}\\
+	\toprule
+	\textbf{Argument} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Argument} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+
+	\code{-{}-project} & Required. The project whose schema to report on. \\
+	\code{-{}-user} & Optional. The account to authenticate as. \\
+	\code{-{}-password} & Optional. The password for that account. \\
+	\code{-{}-class} & Optional and repeatable. A class to report on. Defaults to the
+	five the translations depend on, which are \code{Function}, \code{Exit},
+	\code{State}, \code{Transition} and \code{DomainSet}. \\
+	\code{-{}-all} & Optional. Also list every class the schema defines. \\
+	\bottomrule
+\end{longtable}
+
+Invoking it with no arguments, or with \code{-{}-help}, prints the usage text and
+exits. The program writes nothing to the model under any arguments.
+
+\subsection{Environment Inputs}
+
+Three inputs are not arguments but are required for a run to succeed, and they
+are inputs in the sense that matters, since their absence is the most common
+cause of a failed run.
+
+\begin{itemize}[nosep]
+	\item A licensed local GENESYS installation with its licensing components
+	      present and activated (\req{C-4}).
+	\item A GENESYS service reachable as the local repository. The tool obtains the
+	      local repository configuration from the client rather than taking an
+	      address, so the service has to be the local one.
+	\item The product code the client is configured with, which is held in the
+	      application configuration file beside the executable rather than passed on
+	      the command line.
+\end{itemize}
+
+\begin{quote}
+	\small
+	\textbf{Known limitation.} The GENESYS reader currently carries its credentials
+	as literals in the program rather than taking them as arguments, which is
+	inherited from the vendor sample it was built from. The schema check does take
+	them as arguments and is the correct model. Parameterising the reader is a small
+	change and is required before \req{NFR-1} can be claimed, since an engineer
+	cannot currently point the reader at their own account without editing and
+	rebuilding it.
+\end{quote}
+
+\section{Outputs of the Reading Path}
+\label{sec:io-reading}
+
+A successful read produces three outputs. A rendered structure for a person, an
+assembled model for a program, and a list of diagnostics for both.
+
+\subsection{The Rendered Structure}
+
+The printer renders a behaviour tree as indented text, one construct per line,
+with each construct's children indented one level beneath it. It exists so that
+a run can be checked by eye, and it is the form in which the \code{SAMPLE: Fast
+Food} verification was read.
+
+\begin{specimen}
+Structure branch
+   Function: Take Order
+   Select
+      Selection branch: Dine In
+         Function: Serve At Table
+      Selection branch: Take Away
+         Function: Bag Order
+\end{specimen}
+
+Branches are rendered as lines of their own rather than folded into their parent.
+A branch is an item the traversal reports and can carry an annotation, so hiding
+it would not correspond to the structure the model holds.
+
+\subsection{The Serialised Model}
+\label{sec:io-model}
+
+This is the format that crosses the process boundary, and it is therefore the
+closest thing the tool has to a published interface. It is JSON, written and
+read by \code{Pentateuch.Absyn} without a serialisation library, for the reason
+given in Section~\ref{sec:components-absyn}.
+
+A model document is an object with three members.
+
+\begin{longtable}{L{0.20\textwidth}L{0.14\textwidth}L{0.52\textwidth}}
+	\caption{Members of a model document}\label{tab:model-members}\\
+	\toprule
+	\textbf{Member} & \textbf{Type} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Member} & \textbf{Type} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+
+	\code{rootId} & string & The identifier of the function the translation started
+	from. Absent if the model has no designated root. \\
+	\addlinespace
+	\code{initialConditions} & array & Name and value pairs that were in force when
+	the behaviour was read. Omitted when empty. \\
+	\addlinespace
+	\code{functions} & array & Every function definition in the model, in insertion
+	order. The order is part of the format, because \req{NFR-4} requires the same
+	input to produce the same output byte for byte. \\
+	\bottomrule
+\end{longtable}
+
+A function definition carries its identity separately from its name, because a
+name is not a reliable identifier in either notation.
+
+\begin{longtable}{L{0.20\textwidth}L{0.14\textwidth}L{0.52\textwidth}}
+	\caption{Members of a function definition}\label{tab:fn-members}\\
+	\toprule
+	\textbf{Member} & \textbf{Type} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Member} & \textbf{Type} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+
+	\code{id} & string & The identifier other parts of the document refer to. \\
+	\code{name} & string & The display name. \\
+	\code{description} & string & Free text, omitted when absent. \\
+	\code{origin} & string & Where the definition came from. One of \code{Method},
+	\code{Action} or \code{External}. \\
+	\code{status} & string & How far decomposition got. One of \code{Decomposed},
+	\code{Leaf}, \code{BeyondDepth}, \code{NotReducible} or \code{External}. \\
+	\code{statements} & array & Statements attached to the function. \\
+	\code{inputs}, \code{outputs} & array & Parameters, each a \code{name} and a
+	\code{type}. \\
+	\code{exits} & array & The named exits the function can leave by. \\
+	\code{source} & object & Where it came from, as \code{file}, \code{line} and
+	\code{symbol}. Any member may be absent. \\
+	\code{decomposition} & object & The behaviour tree, when the function has one. \\
+	\bottomrule
+\end{longtable}
+
+Every node of a behaviour tree carries a \code{kind}, and the name of the member
+holding its children depends on what kind it is. The encoding is given in
+Table~\ref{tab:construct-encoding}. A reader that does not recognise a
+\code{kind} is reading a document written by a newer version and should report it
+rather than guess.
+
+\begin{longtable}{L{0.22\textwidth}L{0.22\textwidth}L{0.44\textwidth}}
+	\caption{How each construct is encoded}\label{tab:construct-encoding}\\
+	\toprule
+	\textbf{\code{kind}} & \textbf{Children member} & \textbf{Other members} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{\code{kind}} & \textbf{Children member} & \textbf{Other members} \\
+	\midrule
+	\endhead
+
+	\code{StructureBranch} & \code{items} & \code{annotation} \\
+	\code{SelectionBranch} & \code{items} & \code{annotation} \\
+	\code{KillStatusBranch} & \code{items} & \code{annotation} \\
+	\code{ExitBranch} & \code{items} & \code{annotation}, \code{exitName} \\
+	\addlinespace
+	\code{Function} & \code{exits} & \code{functionId}, \code{recursive} \\
+	\code{Select} & \code{alternatives} & \\
+	\code{Parallel} & \code{lanes} & \\
+	\code{Loop} & \code{body} & \code{condition} \\
+	\code{LoopExit} & & \code{condition} \\
+	\code{Iterate} & \code{body} & \code{domain} \\
+	\code{Replicate} & \code{lanes} & \code{coordination} \\
+	\code{Exit} & & \code{name} \\
+	\bottomrule
+\end{longtable}
+
+Table~\ref{tab:specimen-model} is a complete document produced by the serialiser,
+usable as a fixture.
+
+\begin{center}
+	\captionof{table}{A complete model document}\label{tab:specimen-model}
+\end{center}
+\vspace{-0.5em}
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,framesep=3mm,rulecolor=\color{gray}]
+{
+  "rootId": "F-1",
+  "initialConditions": [ { "name": "Customers", "value": "24" } ],
+  "functions": [
+    {
+      "id": "F-1",
+      "name": "Operate FF Restaurant",
+      "origin": "Action",
+      "status": "Decomposed",
+      "inputs": [ { "name": "order", "type": "Order" } ],
+      "outputs": [ { "name": "receipt", "type": "Receipt" } ],
+      "exits": [ "served" ],
+      "source": { "file": "Restaurant.cs", "line": 42 },
+      "decomposition": {
+        "kind": "StructureBranch",
+        "items": [
+          { "kind": "Function", "functionId": "Take Order" },
+          {
+            "kind": "Select",
+            "alternatives": [
+              {
+                "kind": "SelectionBranch",
+                "annotation": "Dine In",
+                "items": [ { "kind": "Function", "functionId": "Serve" } ]
+              },
+              {
+                "kind": "SelectionBranch",
+                "annotation": "Take Away",
+                "items": [ { "kind": "Function", "functionId": "Bag" } ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    { "id": "F-2", "name": "Take Order", "origin": "Action", "status": "Leaf" }
+  ]
+}
+\end{Verbatim}
+
+Two properties of the format are requirements rather than conveniences. Absent
+and empty members are omitted rather than written as null. And ordering is
+preserved everywhere, because \req{NFR-4} is specified as byte for byte identity
+and an unordered format could not satisfy it.
+
+\subsection{Diagnostics}
+\label{sec:io-diagnostics}
+
+A diagnostic is how the tool satisfies \req{CM-4}, which requires it to report
+what it could not translate rather than omit it silently. Every diagnostic
+carries five fields, of which two are optional.
+
+\begin{longtable}{L{0.17\textwidth}L{0.73\textwidth}}
+	\caption{Fields of a diagnostic}\label{tab:diag-fields}\\
+	\toprule
+	\textbf{Field} & \textbf{Meaning} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Field} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+
+	\code{code} & The identifier of the condition, from
+	Table~\ref{tab:diag-codes}. Stable, so it can be matched on. \\
+	\code{severity} & \code{Info}, \code{Warning} or \code{Error}. A translation
+	with any error has not produced a usable result. \\
+	\code{subject} & What was being translated when the condition arose, such as
+	the entity or method name. \\
+	\code{message} & What happened, in a form a person can act on. \\
+	\code{construct} & Optional. The specific construct or element responsible. \\
+	\code{source} & Optional. Where in the source or model it was found. \\
+	\code{related} & Optional. Other locations that bear on the same condition. \\
+	\bottomrule
+\end{longtable}
+
+The human readable rendering puts the severity first; the serialised form is an
+array of objects.
+
+\begin{specimen}
+warning CM4-UNMAPPED-ELEMENT in Operate FF Restaurant:
+    its owner 'missing' is not in the structure
+\end{specimen}
+
+\begin{specimen}
+[
+  {
+    "code": "CM4-UNMAPPED-ELEMENT",
+    "severity": "Warning",
+    "subject": "Operate FF Restaurant",
+    "message": "its owner 'missing' is not in the structure",
+    "construct": "Orphan"
+  }
+]
+\end{specimen}
+
+The code vocabulary is defined in full even where the condition cannot yet
+arise, because it is the contract the remaining work has to report against.
+Codes are prefixed with the requirement that gives rise to them, so a diagnostic
+in a run can be traced to the requirement that demanded it.
+
+\begin{longtable}{L{0.31\textwidth}L{0.09\textwidth}L{0.50\textwidth}}
+	\caption{The diagnostic code vocabulary}\label{tab:diag-codes}\\
+	\toprule
+	\textbf{Code} & \textbf{From} & \textbf{Condition} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Code} & \textbf{From} & \textbf{Condition} \\
+	\midrule
+	\endhead
+
+	\code{CA8-MULTI-ENTRY-LOOP} & \req{CA-8} & A loop with more than one entry \\
+	\code{CA8-MULTI-LEVEL-EXIT} & \req{CA-8} & A jump leaving more than one nesting
+	level at once \\
+	\code{CA8-UNSTRUCTURED-MERGE} & \req{CA-8} & A merge that does not correspond to
+	a construct \\
+	\code{CA8-JUMP-PAST-JOIN} & \req{CA-8} & A jump crossing a join \\
+	\code{CA8-RETURN-IN-LOOP} & \req{CA-8} & A return from inside a loop \\
+	\code{CA8-MALFORMED-GRAPH} & \req{CA-8} & A control flow graph that is not
+	well formed \\
+	\code{CA8-INTERNAL} & \req{CA-8} & A failure in the structurer itself \\
+	\addlinespace
+	\code{CA-NOTE-RESTRUCTURED} & & The shape changed but the meaning did not.
+	Reported at \code{Info} \\
+	\code{CA-NOTE-UNREACHABLE} & & Code that cannot be reached. Reported at
+	\code{Info} \\
+	\addlinespace
+	\code{CM4-UNRESOLVED-SYMBOL} & \req{CM-4.1} & A symbol in the source that could
+	not be resolved \\
+	\code{CM4-UNMAPPED-ELEMENT} & \req{CM-4.2} & A model element that could not be
+	mapped \\
+	\code{CA-NOT-REPRESENTED} & \req{CM-4} & Something extraction reached but cannot
+	represent \\
+	\code{CA6-UNUSED} & \req{CA-6} & An unused variable, method or class \\
+	\code{CA3-ENTRY-NOT-FOUND} & \req{CA-3} & The requested entry point does not
+	exist \\
+	\addlinespace
+	\code{AS3-NO-STATE-EQUIVALENT} & \req{AS-3} & An activity construct with no
+	state machine equivalent, which is the parallel construct of \req{C-12} \\
+	\code{SA3-UNREACHED-STATE} & \req{SA-3} & A state the traversal did not reach \\
+	\code{AC-NOT-GENERATED} & \req{AC-1} & A construct for which no code could be
+	generated \\
+	\bottomrule
+\end{longtable}
+
+Of these, \code{CM4-UNMAPPED-ELEMENT} is the only one a run can currently
+produce, since it is the one the assembler raises. The rest belong to the
+subsystems listed as not started in Section~\ref{sec:status-left}.
+
+\section{Outputs of the Schema Check}
+\label{sec:io-schema}
+
+The check reports, for each class it was asked about, whether the class resolves
+by name and whether it resolves by its definition, and it names the resolved
+folder in each case. With \code{-{}-all} it also lists every class the schema
+defines.
+
+The output is read rather than parsed. What makes it useful is the comparison
+between the two columns: a class that resolves by definition and not by name has
+been aliased or renamed, which is the condition \req{CM-2.2} exists to handle and
+the one that produced the finding in Section~\ref{sec:status-lessons}.
+
+\section{Outputs of the Code Side}
+\label{sec:io-codeside}
+
+As committed, \code{Pentateuch.Translator} reads \code{schema.json} from its
+output directory and writes \code{generated.cs} beside it, containing one empty
+public class per type name in that file, inside a \code{CodeGen} namespace. It
+also writes the generated text to standard output.
+
+That is an exercise establishing that Roslyn is referenced correctly and that
+generated syntax can be formatted and written out. It is not the designed
+interface, and the current file names should not be read as the eventual
+contract.
+
+\subsection{The Designed Contract}
+
+For the direction from code to a model, the designed inputs are a solution path
+and an entry point with a depth limit (\req{CA-3}), and the designed output is a
+model document in the format of Section~\ref{sec:io-model}. Neither is
+implemented.
+
+For the direction from a model to code, generated output is specified by
+\req{AC-2} to be one class per activity node carrying its prototypes, and by
+\req{AC-4} to compile with those prototype bodies empty. The output contract is
+therefore a compilable project rather than a text file, which is a stronger
+condition than anything the current exercise meets.
+
+The inputs of the direction from code to a model, and the reduction that
+produces its output, are described in Section~\ref{sec:status-next}. They are
+there rather than here because they concern work not yet done, and this chapter
+is otherwise a description of behaviour that exists.

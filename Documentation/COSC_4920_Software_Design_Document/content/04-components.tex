@@ -1,0 +1,424 @@
+\chapter{Design Components}
+\label{ch:components}
+
+\section{Decomposition}
+\label{sec:components-decomposition}
+
+\umlfigure{subsystems}{The parts of the tool, grouped by the project that
+	contains them. Dashed boundaries are projects; solid boxes are the parts
+	inside them}{fig:subsystems}
+
+Figure~\ref{fig:subsystems} shows six distinct pieces of work distributed across
+three projects, and the two external systems they talk to. The dashed boundaries
+are the projects of the solution; the solid boxes inside them are the pieces; the
+grey boxes are systems we do not own.
+
+Each piece is described below by what it is responsible for rather than given a
+formal name, because the division is a working one and the boundaries may still
+move as the remaining parts are built.
+
+\begin{longtable}{L{0.21\textwidth}L{0.19\textwidth}L{0.27\textwidth}L{0.11\textwidth}L{0.12\textwidth}}
+	\caption{What each part does, and how far it is built}\label{tab:subsystems}\\
+	\toprule
+	\textbf{Responsible for} & \textbf{Project} & \textbf{Detail} & \textbf{Reqs} & \textbf{State} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Responsible for} & \textbf{Project} & \textbf{Detail} & \textbf{Reqs} & \textbf{State} \\
+	\midrule
+	\endhead
+
+	Reaching the repository & \code{Pentateuch.Genesys} & Authenticates to a
+	GENESYS repository, opens a named project, and reads the schema that project
+	actually defines. & \req{CM-1}, \req{CM-2} & Read path built, write path
+	not \\
+	\addlinespace
+
+	Converting between entities and the abstract syntax & \code{Pentateuch.Genesys}
+	& Works in both directions. Creates entities and relationships only. &
+	\req{SA-2}, \req{AS-2}, \req{CA-2}, \req{CM-5} & Model to syntax built,
+	reverse not \\
+	\addlinespace
+
+	Analysing source code & \code{Pentateuch.Translator} & Opens a solution,
+	resolves symbols through the semantic model, builds a control flow graph per
+	method reached. & \req{CA-1} & Planned,
+	Section~\ref{sec:status-next} \\
+	\addlinespace
+
+	Generating source code & \code{Pentateuch.Translator} & Emits C\# or Visual
+	Basic implementing the control flow of an activity diagram, leaving method
+	bodies as prototypes. & \req{AC-1} to \req{AC-4} & Not started \\
+	\addlinespace
+
+	Discarding what is below the level an engineer reads &
+	\code{Pentateuch.Translator} & The one piece that exists for a non-functional
+	requirement rather than a functional one. & \req{NFR-8} & Not started \\
+	\addlinespace
+
+	Holding the form both sides exchange & \code{Pentateuch.Absyn} & Belongs to
+	neither the language nor the model. & The pivot of
+	Section~\ref{sec:overview-canonical} & Complete \\
+	\bottomrule
+\end{longtable}
+
+The State column is the only addition this document makes to the decomposition.
+Chapter~\ref{ch:status} gives the detail behind it.
+
+\section{Why the Boundaries Fall Where They Do}
+\label{sec:components-boundaries}
+
+The reasoning is given in Section~\ref{sec:overview-processes}, since it is the
+same reasoning that produces the three processes. In summary, \req{C-1} splits
+the solution across runtimes, \req{C-3} and \req{NFR-2} settle it into separate
+processes, and \code{Pentateuch.Absyn} exists on .NET Standard 2.0 because that
+is the only target both of the other runtimes can reference.
+
+A separate consequence is that the adapter boundaries and the
+piece boundaries coincide. Neither the Client API nor Roslyn speaks in terms
+of the abstract syntax, and the project controls neither, so
+\code{Pentateuch.Genesys} wraps the Client API and \code{Pentateuch.Translator}
+wraps Roslyn, each presenting its data in the tool's terms. The adapters are
+therefore also where the solution splits.
+
+\section{The Projects}
+\label{sec:components-projects}
+
+The tool is a .NET solution of three projects, each on the runtime that suits it,
+with a shared library between them.
+
+\begin{longtable}{L{0.25\textwidth}L{0.20\textwidth}L{0.45\textwidth}}
+	\caption{Projects and their target frameworks}\label{tab:projects}\\
+	\toprule
+	\textbf{Project} & \textbf{Target} & \textbf{Role} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Project} & \textbf{Target} & \textbf{Role} \\
+	\midrule
+	\endhead
+	\code{Pentateuch.Genesys} & .NET Framework 4.8 & Talks to GENESYS through its
+	Client API. The only project that references the vendor assemblies. \\
+	\addlinespace
+	\code{Pentateuch.Translator} & .NET 10 & Reads and writes source code with
+	Roslyn. Never shares a process with GENESYS. \\
+	\addlinespace
+	\code{Pentateuch.Absyn} & .NET Standard 2.0 & The shared model classes that
+	represent a translation in progress. Referenced by both programs. \\
+	\bottomrule
+\end{longtable}
+
+.NET Standard 2.0 is used for the shared library because it is the highest
+version .NET Framework supports, and therefore the only target both runtimes can
+reference. It is not a preference but the only option that spans both sides.
+
+Development uses Visual Studio 2026 with the .NET desktop development workload,
+which supplies both frameworks, with GENESYS 2026 University Edition. The
+GENESYS assemblies are referenced from each developer's own installation rather
+than committed to the repository, since they are licensed; a \code{GenesysDir}
+environment variable overrides the default install path.
+
+Two further projects exist in the solution and are not part of the decomposition
+above, because neither is part of the tool proper.
+\code{Pentateuch.Absyn.Tests} carries the automated tests.
+\code{GenesysSchemaCheck} is a standalone read only program, described in
+Section~\ref{sec:components-schema}.
+
+\umlfigure{block-diagram}{System block diagram, showing the external systems each
+	component talks to}{fig:block}
+
+\begin{longtable}{L{0.24\textwidth}L{0.17\textwidth}L{0.22\textwidth}L{0.25\textwidth}}
+	\caption{Component dependencies and what constrains them}\label{tab:deps}\\
+	\toprule
+	\textbf{Component} & \textbf{Framework} & \textbf{Depends on} & \textbf{Constrained by} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Component} & \textbf{Framework} & \textbf{Depends on} & \textbf{Constrained by} \\
+	\midrule
+	\endhead
+
+	\code{Pentateuch.Absyn} & \code{netstandard2.0} & Nothing beyond the base class
+	library & \req{NFR-6} \\
+	\addlinespace
+	\code{Pentateuch.Genesys} & \code{net48} & \code{Pentateuch.Absyn}, GENESYS
+	client assemblies & \req{C-1}, \req{C-4} \\
+	\addlinespace
+	\code{GenesysSchemaCheck} & \code{net48} & GENESYS client assemblies &
+	\req{C-1}, \req{C-4} \\
+	\addlinespace
+	\code{Pentateuch.Translator} & \code{net10.0} & \code{Pentateuch.Absyn},
+	Roslyn & \req{C-3} \\
+	\addlinespace
+	\code{Pentateuch.Absyn.Tests} & \code{net10.0} & \code{Pentateuch.Absyn},
+	xunit & \req{NFR-6} \\
+	\bottomrule
+\end{longtable}
+
+The dependency arrows all point inward to the representation, and nothing in the
+representation points out. That is the property that lets the two outer
+components be developed independently, which is how the remaining work is divided
+in \code{WORK-BREAKDOWN.md}.
+
+\section{The Three Representations}
+\label{sec:components-representations}
+
+A translation is a chain of three representations, each of which knows how to
+translate to the next. Reading left to right gives the import direction; reading
+right to left gives the export direction.
+
+\begin{longtable}{L{0.24\textwidth}L{0.68\textwidth}}
+	\caption{Translation representations}\label{tab:representations}\\
+	\toprule
+	\textbf{Class} & \textbf{Responsibility} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Class} & \textbf{Responsibility} \\
+	\midrule
+	\endhead
+
+	\texttt{C\#} & The source-code representation. Holds the program as written,
+	and translates to and from the abstract syntax. \\
+	\addlinespace
+	\texttt{Absyn} & The abstract syntax, and the pivot of the design. It belongs
+	to neither the language nor the model, so neither end depends on the other
+	directly, and a second language becomes a second translation into the same
+	abstract syntax rather than a change to anything downstream. \\
+	\addlinespace
+	\texttt{Genesys Project} & The model representation. Aggregates the entity
+	collections \texttt{functions[]}, \texttt{items[]} and \texttt{state[]}, and
+	translates to and from the abstract syntax. \\
+	\bottomrule
+\end{longtable}
+
+Each class exposes a \texttt{translate()} operation. Translation is therefore a
+responsibility of the representation rather than of a separate converter, and the
+chain is traversed by calling \texttt{translate()} along it.
+
+That the class diagram and the block diagram decompose the system differently yet
+resolve to the same three projects is a reasonable check that neither
+decomposition is arbitrary.
+
+\subsection{The Shared Representation as Built}
+\label{sec:components-absyn}
+
+\code{Pentateuch.Absyn} contains six things, and all six exist.
+
+\begin{description}[style=nextline]
+	\item[The behaviour vocabulary.] One type per construct of \req{C-11}, plus one
+	type per kind of branch, arranged as a \pattern{Composite}. This is the
+	component documented in full in Chapter~\ref{ch:subsystem}.
+	\item[The traversal interface.] A \pattern{Visitor} over the vocabulary, so
+	that every operation over a behaviour tree is written once and the compiler
+	rejects an operation that forgets a construct.
+	\item[The model types.] \code{BehaviourModel} and \code{FunctionDefinition},
+	which carry what surrounds a structure. Parameters, initial conditions, exits,
+	decomposition status and where in the source or model the definition came from.
+	\item[The diagnostic record.] One type and a code vocabulary for reporting what
+	could not be translated, specified in Section~\ref{sec:io-diagnostics}.
+	\item[The structure assembler.] Turns the flat list a traversal reports into
+	the tree, and reports anything it cannot place.
+	\item[The serialiser.] Writes and reads the model as JSON, which is the only
+	thing that crosses the process boundary.
+\end{description}
+
+The serialiser is written by hand rather than on top of a serialisation library.
+The reason is \req{NFR-6}. Adding a package reference to this assembly would make
+it the one piece of shared code that both runtimes have to agree on a package
+version for, and the format is small enough that writing it directly costs less
+than that coupling.
+
+\section{The Schema Check}
+\label{sec:components-schema}
+
+\code{GenesysSchemaCheck} is a small read only program that reads a project's
+schema and reports, for each class the tool depends on, whether it resolves by
+name and whether it resolves by definition. It exists because \req{C-7} says
+classes may be aliased per project, and \req{CM-2.2} requires the tool to address
+them by what the schema reports rather than by assumed names.
+
+It began as a way to confirm an assumption and became the component that
+corrected it. Its result is described in Section~\ref{sec:status-lessons}. Its
+lasting purpose is as a diagnostic, since the first question to ask when a
+translation cannot find a class in an unfamiliar project is whether that project
+has renamed it.
+
+\section{How the Subsystems Work Together}
+\label{sec:components-together}
+
+A translation is one pass along the pipeline, with the subsystems entering in a
+fixed order. The order is fixed by the design rather than by convention, which is
+what makes \req{NFR-4}, identical output from identical input, achievable at all.
+
+\umlfigure{pipeline}{The translation pipeline. Each box is a filter, and the
+	abstract syntax is what passes between the two halves}{fig:pipeline}
+
+\subsection{Code to Activity Diagram}
+
+The analysis side opens the solution and resolves its project references and
+symbols through the compiler's semantic model (so each call is matched to the
+method it actually invokes, not just a name), and builds a control flow graph for
+every method it reaches. It works from a queue seeded with the engineer's chosen
+entry point and limited to their designated depth, which is \req{CA-3}.
+
+The filtering step receives the completed graph and applies the significance
+rules to it. It runs after the walk rather than during it, because filtering
+during traversal would make the discarded material unavailable for the counts
+reported at the end.
+
+The converting step receives abstract syntax and produces the entities and
+relationships that correspond to what survived. It asks for the project's schema
+first, so that it addresses classes by what the schema reports rather
+than by assumed names, which is \req{CM-2}.
+
+The part that reaches the repository holds the proposed change set and writes
+nothing until the user accepts it. On acceptance it applies the whole set; on cancellation it
+applies none of it. That is \req{CM-3} and \req{NFR-3}.
+
+\subsection{Activity Diagram to Code}
+
+The same pieces in the reverse order. The repository is read, abstract syntax is
+produced from the entities, the same significance rules are applied, and source is
+emitted with method bodies left as prototypes for an engineer to complete. The review step is the same one,
+applied to the source repository instead of the model.
+
+The direction we intend to complete next is the one above rather than
+this one.
+
+\subsection{What Crosses Each Boundary}
+
+\begin{longtable}{L{0.38\textwidth}L{0.54\textwidth}}
+	\caption{Interfaces between subsystems}\label{tab:subsystem-interfaces}\\
+	\toprule
+	\textbf{Boundary} & \textbf{What crosses it} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Boundary} & \textbf{What crosses it} \\
+	\midrule
+	\endhead
+
+	The source repository into analysis & Source files on disk, opened as a
+	solution so that references resolve. \\
+	\addlinespace
+	Analysis into filtering & Syntax trees and control flow graphs, still
+	carrying every construct the source contained. \\
+	\addlinespace
+	Filtering into conversion & Abstract syntax, carrying only what survived the
+	significance rules. This is the process boundary, and the open question of risk
+	\req{R-2}. The format it takes is specified in
+	Section~\ref{sec:io-model}. \\
+	\addlinespace
+	Conversion into repository access & Entities and relationships, named according
+	to the schema read at run time. \\
+	\addlinespace
+	Repository access into GENESYS & Client API calls, under a licence, on one
+	open project. \\
+	\bottomrule
+\end{longtable}
+
+\section{GENESYS as a Repository}
+\label{sec:components-repository}
+
+GENESYS is organised as a repository in the pattern sense. Entities and
+relationships are the stored facts, and every diagram is a view computed from
+them. The tool is a client of that repository and nothing more. It never
+addresses a diagram and never produces one.
+
+\umlfigure{repository-pattern}{GENESYS organised as a repository. Views are
+	computed from stored entities and relationships rather than stored
+	themselves}{fig:repository}
+
+This is why \req{CM-5} can be satisfied by construction rather than by effort.
+There is no layout code to write because there is no layout to produce. It is
+also why the schema has to be read at run time, since the names of the classes
+the tool addresses are a property of the project rather than of GENESYS.
+
+\section{External Interfaces}
+\label{sec:components-interfaces}
+
+\begin{longtable}{L{0.24\textwidth}L{0.14\textwidth}L{0.52\textwidth}}
+	\caption{External interfaces}\label{tab:interfaces}\\
+	\toprule
+	\textbf{Interface} & \textbf{Direction} & \textbf{Notes} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Interface} & \textbf{Direction} & \textbf{Notes} \\
+	\midrule
+	\endhead
+
+	GENESYS Client API & Read and write & \code{Vitech.Genesys.Client} and
+	\code{Vitech.Genesys.Common}. Authentication, project selection, schema read,
+	and entity and relationship access. Requires a licensed local installation and
+	the Sentinel licensing components. \\
+	\addlinespace
+
+	GENESYS REST API & Unavailable & Exists, but enabling it requires
+	administrative configuration we do not have. See \req{C-2}. \\
+	\addlinespace
+
+	Roslyn & Read and write & \code{Microsoft.CodeAnalysis.CSharp} for syntax
+	trees, the semantic model and control flow analysis;
+	\code{Microsoft.CodeAnalysis.CSharp.Workspaces} for editing and formatting;
+	\code{Microsoft.CodeAnalysis.Workspaces.MSBuild} for opening a solution and
+	resolving its references. \\
+	\addlinespace
+
+	Source repository & Read and write & Source files on disk. Expected to be
+	under Git, which supplies rename detection the tool would otherwise implement,
+	but the tool performs no version control operations itself. \\
+	\bottomrule
+\end{longtable}
+
+Of these, only the read direction of the Client API and nothing of Roslyn beyond
+syntax construction is currently exercised. Chapter~\ref{ch:status} gives the
+detail.
+
+\section{Data Stores}
+\label{sec:components-stores}
+
+The tool owns no persistent store, and this section exists to say so explicitly
+rather than to leave it to be inferred.
+
+There is no database, no embedded store, no cache and no application state that
+outlives a run. The tool is a translator between two stores that already exist
+and that it does not own.
+
+\begin{longtable}{L{0.22\textwidth}L{0.30\textwidth}L{0.38\textwidth}}
+	\caption{External stores the tool reads and writes}\label{tab:stores}\\
+	\toprule
+	\textbf{Store} & \textbf{Owned by} & \textbf{Tool's access} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Store} & \textbf{Owned by} & \textbf{Tool's access} \\
+	\midrule
+	\endhead
+
+	The GENESYS repository & GENESYS, reached through the client API & Read
+	implemented. Write designed and not implemented. Schema read at run time
+	rather than assumed. \\
+	\addlinespace
+	The source repository & The user, under version control & Read planned, see
+	Section~\ref{sec:status-next}. Write designed and not implemented. \\
+	\addlinespace
+	The serialised model & The tool, transiently & Written and read. It exists to
+	cross the process boundary and is not a store in the sense of outliving the
+	translation that produced it. \\
+	\bottomrule
+\end{longtable}
+
+Two consequences follow. There is no schema of the tool's own to design, and no
+migration to plan. And because the tool holds nothing, \req{NFR-3} is a statement
+about the two external stores rather than about internal consistency. A cancelled
+translation has to leave the model and the repository as it found them, and since
+the tool keeps nothing of its own, abandoning a run means abandoning writes to
+those two places and nothing else.
+
+There is correspondingly no user interface design. The programs are command line
+executables, specified in Section~\ref{sec:io-invocation}. The review step
+\req{CM-3} requires is designed as a \pattern{Command} change set, described in
+Section~\ref{sec:patterns-command}, and the form its presentation takes is an
+open decision rather than a designed one.

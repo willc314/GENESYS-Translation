@@ -1,0 +1,385 @@
+\chapter{Requirements}
+\label{ch:app-req}
+
+The tables in this appendix are reproduced from the System Requirements
+Specification in its own wording, so that this document and that one cannot drift
+apart by restatement. The risk register, the user class and user need lists and
+the stretch requirements are not reproduced and remain there.
+
+Section~\ref{sec:app-traceability} is the one addition, tracing each requirement
+to the part of this document that addresses it.
+
+\section{Common to All Translations}
+
+\begin{longtable}{L{0.09\textwidth}L{0.67\textwidth}L{0.14\textwidth}}
+	\caption{Requirements common to all translations}\label{tab:fr-common}\\
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endhead
+
+	CM-1 & \textbf{The tool shall establish access to a GENESYS project.} & \\
+	CM-1.1 & Connect to a GENESYS repository and authenticate to it. & V-13 \\
+	CM-1.2 & Open a named project and make its contents available to the
+	translation. & V-13 \\
+	\addlinespace
+	CM-2 & \textbf{The tool shall work from the schema the project actually
+		defines.} & \\
+	CM-2.1 & Read the project schema at run time. & V-13 \\
+	CM-2.2 & Address entity classes and attributes by what the schema reports,
+	rather than by assumed names, so that a project using aliased names is handled
+	correctly. & V-13 \\
+	\addlinespace
+	CM-3 & \textbf{The tool shall obtain the user's consent before changing
+		anything.} & \\
+	CM-3.1 & Present what it proposes to change, on whichever side the change
+	falls. & V-9 \\
+	CM-3.2 & Write nothing, to either the model or the repository, until the user
+	accepts. & V-9 \\
+	\addlinespace
+	CM-4 & \textbf{The tool shall report what it could not translate rather than
+		omitting it silently.} & \\
+	CM-4.1 & Symbols in the source that could not be resolved. & V-17 \\
+	CM-4.2 & Model elements that could not be mapped. & V-2 \\
+	\addlinespace
+	CM-5 & The tool shall create entities and relationships only, and shall not
+	attempt to produce diagram layout or formatting. & Inspection \\
+	\bottomrule
+\end{longtable}
+
+\section{Code to Activity Diagram}
+
+This is the group the next increment implements. Section~\ref{sec:status-next}
+describes that work.
+
+\begin{longtable}{L{0.09\textwidth}L{0.67\textwidth}L{0.14\textwidth}}
+	\caption{Code to activity diagram requirements}\label{tab:fr-ca}\\
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endhead
+
+	CA-1 & \textbf{The tool shall extract a control flow graph from a code
+		repository.} & \\
+	CA-1.1 & Load a solution and resolve its project references. & V-5 \\
+	CA-1.2 & Resolve symbols through the compiler's semantic model rather than by
+	syntax alone, so that a call is matched to the method it invokes. & V-5 \\
+	CA-1.3 & Build a control flow graph for each method reached. & V-5 \\
+	\addlinespace
+	CA-2 & \textbf{The tool shall create an activity diagram representing that
+		control flow.} & \\
+	CA-2.1 & An action node for each basic block of the control flow graph. &
+	V-23 \\
+	CA-2.2 & A decision node for each branch, with one outgoing edge per branch
+	condition. & V-23 \\
+	CA-2.3 & A control flow edge for each edge of the graph, joining the nodes of
+	the blocks it connects. & V-23 \\
+	CA-2.4 & A loop construct for each loop in the graph, rather than an unrolled
+	sequence of nodes. & V-6 \\
+	\addlinespace
+	CA-3 & \textbf{The user shall control where translation starts and how far it
+		goes.} & \\
+	CA-3.1 & The user supplies the entry point and the initial variable
+	conditions, and translation begins there. & V-14 \\
+	CA-3.2 & Calls are followed to a depth the user designates, and no further. &
+	V-14 \\
+	\addlinespace
+	CA-4 & Output shall cover every branch of the extracted control flow graph
+	when initial conditions are properly defined. Completeness is branch coverage
+	as defined in \req{C-8}, not path coverage. & V-24 \\
+	\addlinespace
+	CA-5 & A recursive or mutually recursive call shall become a single item, not
+	an expansion per level. & V-6 \\
+	\addlinespace
+	CA-6 & Unused variables, methods and classes shall be reported to the user. &
+	V-8 \\
+	\addlinespace
+	CA-7 & The tool shall derive a name for each generated node from information
+	in the code. & V-15 \\
+	\addlinespace
+	CA-8 & Where a method's control flow cannot be reduced to nested constructs,
+	the tool shall report the method and the construct responsible rather than
+	produce an incorrect diagram. & V-7 \\
+	\bottomrule
+\end{longtable}
+
+The Verified by column for \req{CA-2} and \req{CA-4} reflects a proposed split
+of \req{V-5}, which currently carries seven requirements on its own. In the
+requirements specification as it stands, all three rows name \req{V-5}.
+
+\section{The Other Three Translation Groups}
+
+The state machine pair and the activity diagram to code direction are not
+reproduced here in full, because no part of this document's design content bears
+on them beyond what Chapter~\ref{ch:overview} and Chapter~\ref{ch:flow} already
+state. Their identifiers are traced in Section~\ref{sec:app-traceability} and
+their statements are in the requirements specification.
+
+\section{Non-Functional Requirements}
+
+\begin{longtable}{L{0.09\textwidth}L{0.67\textwidth}L{0.14\textwidth}}
+	\caption{Non-functional requirements, minimum viable product}\label{tab:nfr}\\
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+	\midrule
+	\endhead
+
+	NFR-1 & The tool shall be operable by an engineer without reference to its
+	source code. & Inspection \\
+	\addlinespace
+	NFR-2 & A failure in the tool shall not terminate GENESYS. & V-10 \\
+	\addlinespace
+	NFR-3 & A cancelled or failed operation shall leave no changes partially
+	written, in either the model or the repository. & V-9 \\
+	\addlinespace
+	NFR-4 & The same inputs and configuration shall always produce the same
+	output, including the ordering of generated elements. & V-11 \\
+	\addlinespace
+	NFR-5 & The tool shall run on Windows only, matching GENESYS. & Inspection \\
+	\addlinespace
+	NFR-6 & The projects that do not reference the GENESYS assemblies shall build
+	and run without a GENESYS installation, so that development is not limited by
+	the number of licence activations. & V-12 \\
+	\addlinespace
+	NFR-7 & Each translation shall write a log of its inputs, configuration and
+	results, sufficient to explain an outcome after the fact. & V-16 \\
+	\addlinespace
+	NFR-8 & A diagram the tool generates shall be understandable by an engineer
+	who has not read the code or model it was generated from. This is the governing
+	criterion of Section~\ref{sec:intro-what}. & V-1 \\
+	\bottomrule
+\end{longtable}
+
+\req{NFR-8} and its test \req{V-1} are what to protect when scope must be cut. A
+tool that translates correctly but produces unreadable diagrams has failed the
+client's stated goal.
+
+\section{Constraints}
+
+A constraint is something the environment imposes. A design decision taken freely
+is never recorded as one.
+
+\begin{longtable}{L{0.08\textwidth}L{0.84\textwidth}}
+	\caption{Constraints}\label{tab:constraints}\\
+	\toprule
+	\textbf{ID} & \textbf{Constraint} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Constraint} \\
+	\midrule
+	\endhead
+
+	C-1 & The GENESYS Client API assemblies target .NET Framework 4.8. Code
+	calling them must target the same framework, which is why the solution is split
+	across runtimes. \\
+	\addlinespace
+	C-2 & The GENESYS REST API is not available to this project. All model access
+	goes through the Client API. \\
+	\addlinespace
+	C-3 & GENESYS loads its own copy of Roslyn in order to compile the scripts it
+	supports. Two versions of the same assembly cannot coexist in one process, so
+	analysis code cannot run inside GENESYS. This constrains \textbf{FS-1} rather
+	than the committed deliverable. \\
+	\addlinespace
+	C-4 & A licensed local GENESYS installation and its Sentinel licensing
+	components must be present wherever the tool runs. \\
+	\addlinespace
+	C-5 & GENESYS University Edition, used for development, limits each class to
+	2{,}000 elements and each project to 10{,}000 entities, watermarks diagram
+	output, opens one project at a time, and uses an interchange format that is not
+	compatible with commercial GENESYS. \\
+	\addlinespace
+	C-6 & Diagrams in GENESYS are views generated from the repository rather than
+	stored pictures. The tool therefore creates entities and relationships and
+	produces no layout, geometry or formatting. \\
+	\addlinespace
+	C-7 & Entity classes and attributes are defined per project and may be
+	aliased, so the tool must read the schema at run time rather than assume class
+	names. \\
+	\addlinespace
+	C-8 & Enumerating execution paths is intractable, since the count grows
+	exponentially with branches and is unbounded in the presence of loops.
+	Completeness is therefore defined as branch coverage of the control flow graph,
+	never path coverage. \\
+	\addlinespace
+	C-9 & Windows only, matching GENESYS. \\
+	\addlinespace
+	C-10 & The abstraction is lossy by design, so a code, diagram, code cycle is
+	not an identity transformation. \\
+	\addlinespace
+	C-11 & Sequencing in a GENESYS behaviour diagram is carried by the behaviour
+	constructs Function, Loop, Loop Exit, Iterate, Select, Parallel, Replicate and
+	Exit. Translations must produce and consume these rather than constructs of
+	their own devising. The set matches the construct types the GENESYS structure
+	traversal interface exposes, so no construct can be silently unhandled. \\
+	\addlinespace
+	C-12 & A state machine has no construct expressing simultaneity, so the
+	parallel construct of \textbf{C-11} has no state machine equivalent. The
+	activity to state direction is therefore lossy wherever parallelism is present,
+	which is why \textbf{AS-3} requires it to be reported rather than flattened. \\
+	\bottomrule
+\end{longtable}
+
+\section{Assumptions}
+
+These are assumptions rather than confirmed facts. Each one invalidated causes
+rework.
+
+\begin{longtable}{L{0.08\textwidth}L{0.84\textwidth}}
+	\caption{Assumptions}\label{tab:assumptions}\\
+	\toprule
+	\textbf{ID} & \textbf{Assumption} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Assumption} \\
+	\midrule
+	\endhead
+
+	A-1 & The GENESYS Client API permits creating and updating entities, not only
+	reading them. Unproven; see \textbf{R-1}. \\
+	\addlinespace
+	A-2 & Imported or exported code is logically valid, and a solution handed to
+	the tool builds with its references resolvable. \\
+	\addlinespace
+	A-3 & The code the tool analyses expresses behaviour as explicit control flow
+	rather than entirely through framework callbacks or reflection. \\
+	\addlinespace
+	A-4 & GENESYS activity and state entity classes can represent the constructs
+	the translations need, including decisions, loops, guards and parallel
+	branches. \\
+	\addlinespace
+	A-5 & Models produced stay within the University Edition limits of
+	\textbf{C-5} during development. \\
+	\addlinespace
+	A-6 & Users run Windows 10 or 11 with GENESYS installed. \\
+	\bottomrule
+\end{longtable}
+
+\req{A-1} is the one that matters most to the schedule, because three of the four
+translations depend on it and none has exercised it. The increment of
+The next increment is one of the three, which is why proving it is the first
+strand of that work rather than the last.
+
+\section{Traceability}
+\label{sec:app-traceability}
+
+\begin{longtable}{L{0.12\textwidth}L{0.40\textwidth}L{0.38\textwidth}}
+	\caption{Requirement traceability}\label{tab:trace-fr}\\
+	\toprule
+	\textbf{ID} & \textbf{Subject} & \textbf{Addressed in} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Subject} & \textbf{Addressed in} \\
+	\midrule
+	\endhead
+
+	\req{CM-1} & Establishing access to a project &
+	Sections~\ref{sec:components-decomposition} and~\ref{sec:flow-session} \\
+	\req{CM-2} & Working from the project's own schema &
+	Sections~\ref{sec:components-schema} and~\ref{sec:io-schema} \\
+	\req{CM-3} & Consent before writing &
+	Sections~\ref{sec:patterns-command} and~\ref{sec:status-next-prereq}, not implemented \\
+	\req{CM-4} & Reporting what could not be translated &
+	Section~\ref{sec:io-diagnostics} \\
+	\req{CM-5} & Entities and relationships only &
+	Section~\ref{sec:components-repository} \\
+	\addlinespace
+	\req{SA-1} to \req{SA-3} & State machine to activity diagram &
+	Section~\ref{sec:flow-pairs}, not implemented \\
+	\req{AS-1} to \req{AS-3} & Activity diagram to state machine &
+	Sections~\ref{sec:overview-pivot} and~\ref{sec:io-diagnostics}, not
+	implemented \\
+	\addlinespace
+	\req{AC-1} to \req{AC-4} & Activity diagram to code &
+	Section~\ref{sec:patterns-strategy}, not implemented \\
+	\addlinespace
+	\req{CA-1} & Extracting a control flow graph &
+	Sections~\ref{sec:components-together} and~\ref{sec:status-next-prereq} \\
+	\req{CA-2} & Creating an activity diagram from control flow &
+	Section~\ref{sec:status-next-structuring}, Section~\ref{sec:status-next-structuring} \\
+	\req{CA-3} & Extent of the translation & Section~\ref{sec:status-next-structuring} \\
+	\req{CA-4} & Branch coverage &
+	Sections~\ref{sec:overview-nondoing} and~\ref{sec:status-next-prereq} \\
+	\req{CA-5} & A recursive call is one item &
+	Sections~\ref{sec:patterns-composite-visitor} and~\ref{sec:status-next-structuring} \\
+	\req{CA-6} & Reporting unused code & Section~\ref{sec:io-diagnostics} \\
+	\req{CA-7} & Node names derived from the code &
+	Section~\ref{sec:status-next-structuring} \\
+	\req{CA-8} & Reporting unstructurable control flow &
+	Section~\ref{sec:status-next-structuring}, Section~\ref{sec:status-next-structuring} \\
+	\addlinespace
+	\req{NFR-1} & Operable without reading the source &
+	Chapter~\ref{ch:io}, with the limitation in
+	Section~\ref{sec:io-invocation} \\
+	\req{NFR-2} & A tool failure does not terminate GENESYS &
+	Section~\ref{sec:flow-initiation} \\
+	\req{NFR-3} & No partial writes &
+	Sections~\ref{sec:patterns-command} and~\ref{sec:components-stores} \\
+	\req{NFR-4} & Deterministic output and ordering &
+	Sections~\ref{sec:io-model} and~\ref{sec:status-next-structuring} \\
+	\req{NFR-5} & Windows only & Section~\ref{sec:components-projects} \\
+	\req{NFR-6} & Building and testing without GENESYS &
+	Sections~\ref{sec:components-boundaries} and~\ref{sec:status-testing} \\
+	\req{NFR-7} & A log sufficient to explain an outcome &
+	Section~\ref{sec:patterns-command}, not implemented \\
+	\req{NFR-8} & Generated diagrams are understandable &
+	Section~\ref{sec:overview-pitch}, the governing criterion;
+	Section~\ref{sec:status-next-prereq}, the subsystem that enforces it \\
+	\bottomrule
+\end{longtable}
+
+\begin{longtable}{L{0.10\textwidth}L{0.44\textwidth}L{0.36\textwidth}}
+	\caption{Constraints and the design decisions they force}\label{tab:trace-c}\\
+	\toprule
+	\textbf{ID} & \textbf{Constraint} & \textbf{What it forces} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Constraint} & \textbf{What it forces} \\
+	\midrule
+	\endhead
+
+	\req{C-1} & Client assemblies target .NET Framework 4.8 &
+	The framework split, Section~\ref{sec:overview-processes} \\
+	\req{C-2} & The REST API is unavailable &
+	All model access through the Client API,
+	Section~\ref{sec:components-interfaces} \\
+	\req{C-3} & GENESYS loads its own Roslyn &
+	Separate processes, and the limit on \req{FS-1},
+	Section~\ref{sec:overview-processes} \\
+	\req{C-4} & A licensed local installation is required &
+	Section~\ref{sec:io-invocation}, and the CI exclusion in
+	Section~\ref{sec:status-roadblocks} \\
+	\req{C-5} & University Edition limits &
+	Section~\ref{sec:status-roadblocks} \\
+	\req{C-6} & Diagrams are views, not stored pictures &
+	No layout anywhere, Section~\ref{sec:components-repository} \\
+	\req{C-7} & Classes are per project and may be aliased &
+	The schema check, Section~\ref{sec:components-schema} \\
+	\req{C-8} & Path enumeration is intractable &
+	Branch coverage, Section~\ref{sec:overview-nondoing} \\
+	\req{C-9} & Windows only & Section~\ref{sec:components-projects} \\
+	\req{C-10} & The abstraction is lossy by design &
+	Section~\ref{sec:overview-pivot} \\
+	\req{C-11} & Eight behaviour constructs carry sequencing &
+	The vocabulary, Chapter~\ref{ch:subsystem}, and the reduction of
+	Section~\ref{sec:status-next-structuring} \\
+	\req{C-12} & A state machine cannot express simultaneity &
+	The pair asymmetry, Section~\ref{sec:overview-pivot} \\
+	\bottomrule
+\end{longtable}

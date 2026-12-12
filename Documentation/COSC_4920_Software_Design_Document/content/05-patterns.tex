@@ -1,0 +1,160 @@
+\chapter{Design Patterns}
+\label{ch:patterns}
+
+The architecture document gives every candidate pattern a verdict, including the
+ones set aside. This chapter carries only the ones the implementation leverages,
+because each one answers a question this document raises elsewhere. Named
+patterns are set in small capitals, as \pattern{Pipe and Filter}, so that a
+pattern claim is distinguishable from ordinary use of the same words.
+
+\section{Composite and Visitor}
+\label{sec:patterns-composite-visitor}
+
+These two are treated together because neither is useful here without the other.
+They are also the pair with code behind them, which is why
+Chapter~\ref{ch:subsystem} documents their implementation in full.
+
+\subsection{Composite}
+
+Sequencing inside a GENESYS behaviour diagram is carried by the behaviour
+constructs Function, Loop, Loop Exit, Iterate, Select, Parallel, Replicate and
+Exit, which is recorded as \req{C-11}. These nest: a Loop contains the constructs
+that form its body, a Select contains its branches, and either may contain
+further loops and selects.
+
+That is the \pattern{Composite} intent exactly, which is to compose objects into
+tree structures representing part-whole hierarchies and let clients treat
+individual objects and compositions uniformly. The abstract syntax in
+\code{Pentateuch.Absyn} is a tree of this shape, and it is what lets \req{CA-2.4}
+be expressed as a single construct rather than an unrolled sequence of nodes.
+
+A known cost of the pattern is that it can make a design overly general, and in
+particular that restrictions such as type checking become harder to express. We
+accept that cost, because the restriction we care about is not structural but
+semantic: a construct that cannot be translated is reported under \req{CA-8} and
+\req{AS-3} rather than prevented from being built.
+
+\subsection{Visitor}
+
+Having a composite tree, something must operate on it, and the operations differ
+by direction. Generation turns each construct into a control flow structure in
+the target language. Extraction produces constructs from a control flow graph.
+Both dispatch on the construct type, and both would otherwise be a chain of type
+tests spread across the code that walks the tree.
+
+\pattern{Visitor} separates the operation from the structure it operates on, so a
+new operation is a new visitor rather than a change to every node class. This is
+not a free choice. The GENESYS structure traversal interface is itself a visitor
+interface, and the set of constructs in \req{C-11} is precisely the set of
+methods it exposes. We implement the pattern because the vendor API presents it.
+
+The fit is closer than convenience. The pattern suits a structure whose classes rarely change while new operations
+over the whole of it are often needed. The construct set is defined by the
+vendor and fixed for any given GENESYS release, and each new translation
+direction is a new operation over it. That is the condition, almost word for
+word.
+
+That matters because its main drawback is the reverse case: adding a
+new element class is hard, since every visitor must gain a method for it. If
+GENESYS introduced a ninth behaviour construct, every visitor in the tool would
+have to change. \req{C-11} is what makes that drawback acceptable rather than
+dangerous, since the set is not ours to extend and does not move.
+
+This arrangement gives us a property we rely on. Because the visitor interface
+enumerates the construct types, a construct the tool does not handle cannot be
+silently ignored: the method exists and must do something. That is what makes
+\req{CA-8} and \req{AS-3}, reporting a construct rather than mistranslating it,
+implementable with confidence rather than by hoping the type tests were
+exhaustive.
+
+The same property serves the opposite direction. A structurer reducing a control
+flow graph to these constructs can only produce ones the visitor already
+enumerates, so a reduction that invented a construct of its own would not
+compile. Section~\ref{sec:status-next-structuring} describes that work.
+
+\section{Adapter}
+\label{sec:patterns-adapter}
+
+Neither the Client API nor Roslyn speaks in terms of our abstract syntax, and we
+control neither. \code{Pentateuch.Genesys} wraps the Client API and
+\code{Pentateuch.Translator} wraps Roslyn, so that each presents its data in our
+terms.
+
+This is the \pattern{Adapter} pattern: converting one interface into the one a
+client expects. The incompatibility is real, since \req{C-1} means the two
+libraries cannot be referenced from the same project. The adapters are therefore
+also where the solution splits, so the boundaries of
+Chapter~\ref{ch:components} and the adapter boundaries coincide.
+
+\paragraph{Object adapter, not class adapter.}
+We use the object form, which holds a reference to the adapted type instead of
+inheriting from it. A class adapter cannot cover a type together with all of its
+subtypes, and the GENESYS entity classes form hierarchies that \req{C-7} says we
+must discover at run time. One object adapter can serve the whole family.
+
+\paragraph{Why not Facade.}
+A facade simplifies access to a subsystem but keeps its vocabulary. An adapter
+changes the vocabulary. Our wrappers do simplify, but that is not why they exist:
+everything above them is written in terms of the abstract syntax and must not know
+whether a model came from the Client API or from a file. That is interface
+conversion, so \pattern{Adapter} is the right name.
+
+A further benefit follows. Because the layers above use our vocabulary, the
+interchange-file fallback of \req{R-1} means replacing one adapter and nothing
+else.
+
+\section{Strategy}
+\label{sec:patterns-strategy}
+
+\req{AC-1} requires the tool to generate C\# or Visual Basic. The difference
+between them is confined to how each construct is written out, and nothing
+upstream of generation changes.
+
+\pattern{Strategy} defines a family of algorithms, encapsulates each, and makes
+them interchangeable, so generation holds one algorithm and two
+strategies rather than two algorithms. Combined with the canonical form of
+Section~\ref{sec:overview-canonical}, this is what makes a second language
+additive and interchangeable.
+
+Its usual costs apply only weakly here. One is that clients must know
+about all the strategies in order to choose between them, which in our case means
+the user names a target language and nothing else has to. The other is an
+increase in the number of objects, which against a code generator that already
+holds a visitor per direction is not a meaningful addition.
+
+This pattern bears on the generation direction rather than on the increment of
+Section~\ref{sec:status-next}, which consumes source rather than producing it.
+It is recorded here because it is what makes \req{AC-1} affordable when that
+direction is taken up.
+
+\section{Command}
+\label{sec:patterns-command}
+
+\req{CM-3} requires the tool to present what it proposes to change and to write
+nothing until the user accepts. \req{NFR-3} requires that a cancelled or failed
+operation leave nothing partially written, on either side.
+
+Both are satisfied by representing each intended modification as an object rather
+than performing it immediately. \pattern{Command} encapsulates a request in
+exactly this way, and it suits specifying and executing
+requests at different times, logging changes, and structuring a system around
+high-level operations built from primitive ones. All three describe what the
+review step does.
+
+The change set shown at review is the collected list of such objects, which is
+what allows it to be displayed before any of it is applied. Acceptance executes
+the list; cancellation discards it. Because nothing has been written when the
+decision is made, the property \req{NFR-3} asks for is structural rather than
+something that has to be undone afterwards. Test \req{V-9} checks it by comparing
+the repository byte for byte against its prior state.
+
+Two further consequences come for free. Commands can be assembled into composite
+commands, which is what a change set is: a single
+acceptance applies a list of individual modifications as one unit. And the same
+objects carry enough information to describe what was done, which is what
+\req{NFR-7} asks a log to contain.
+
+None of this is implemented. It is the design the write path will be built on,
+both sides. Section~\ref{sec:status-next-prereq} places building it
+as the first strand of the next increment, since that increment ends in a
+write.

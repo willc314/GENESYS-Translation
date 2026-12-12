@@ -1,0 +1,43 @@
+\chapter{References}
+\label{ch:app-references}
+
+\section{Project Documents}
+
+The four documents this one consolidates, listed in
+Section~\ref{sec:intro-related}. Each is held under \code{Documentation} in the
+repository.
+
+\begin{itemize}
+	\item \emph{System Requirements Specification}, Team Pentateuch. Defines every
+	      requirement identifier used here, along with the constraints \req{C-n},
+	      assumptions \req{A-n} and risks \req{R-n}. It is the authority for the
+	      text of any requirement quoted in this document, and
+	      Appendix~\ref{ch:app-req} reproduces its tables.
+	\item \emph{UML Design Document}, Team Pentateuch. Models the structure and
+	      behaviour. The source of the figures reproduced here, of the traceability
+	      matrix in Appendix~\ref{ch:app-models}, and of the flow and state tables
+	      in Chapter~\ref{ch:flow}.
+	\item \emph{Architecture Design Choices}, Team Pentateuch. Explains the
+	      reasoning behind the structure. The source of the subsystem decomposition
+	      in Chapter~\ref{ch:components} and of Chapter~\ref{ch:patterns}, and it
+	      carries the patterns considered and not adopted, which are not repeated
+	      here.
+	\item \emph{Tool Selection Document}, Team Pentateuch. Records which external
+	      tools and interfaces the project builds on and why the alternatives were
+	      set aside.
+\end{itemize}
+
+\section{Vendor Sources}
+
+\begin{itemize}
+	\item Vitech Corporation. GENESYS 2026 product documentation, including the
+	      page on renaming a schema class. Section~\ref{sec:status-lessons} records
+	      a case in which the observed behaviour of the Client API did not match
+	      what that page states.
+	\item Vitech Corporation. GENESYS Client API, \code{Vitech.Genesys.Client} and
+	      \code{Vitech.Genesys.Common}, and the structure traversal sample
+	      distributed with the installation. The sample is the source for the
+	      twelve method traversal interface described in
+	      Section~\ref{sec:subsystem-design}, and the comparison baseline for the
+	      verification in Section~\ref{sec:subsystem-tested}.
+\end{itemize}
