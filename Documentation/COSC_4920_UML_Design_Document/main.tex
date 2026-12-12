@@ -53,6 +53,11 @@
 % Requirement identifier, so traceability references are consistent and searchable
 \newcommand{\req}[1]{\texttt{#1}}
 
+% Dotted identifiers: typewriter, breakable after a dot so long names such as
+% Pentateuch.Translator or Microsoft.CodeAnalysis.CSharp do not overrun the margin.
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\setlength{\emergencystretch}{2em}
+
 %-----------------------------------------------------------------------------
 % \umlfigure{basename}{caption}{label}
 %
@@ -94,7 +99,7 @@
 	William Chen \quad Luca Hergan \quad Sean Healy\\[1em]
 	Marquette University\\[0.5em]
 	Farzeen Harunani}
-\date{October 19, 2026}
+\date{November 20, 2026}
 
 \begin{document}
 

@@ -50,7 +50,7 @@
         <mxCell id="a9" value="Apply Abstraction Rules" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;" vertex="1" parent="1">
           <mxGeometry x="315" y="915" width="220" height="45" as="geometry" />
         </mxCell>
-        <mxCell id="a14" value="Derive State Names&#10;from Code" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;" vertex="1" parent="1">
+        <mxCell id="a14" value="Derive Node Names&#10;from Code" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;" vertex="1" parent="1">
           <mxGeometry x="315" y="980" width="220" height="45" as="geometry" />
         </mxCell>
         <mxCell id="a10" value="Map to GENESYS Entities" style="rounded=1;whiteSpace=wrap;html=1;arcSize=20;" vertex="1" parent="1">

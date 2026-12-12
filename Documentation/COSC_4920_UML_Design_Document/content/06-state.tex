@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{State Diagram}
 \label{ch:state}
 
@@ -80,7 +81,8 @@ Chapter~\ref{ch:activity}.
 \paragraph{Two states are actually waits.}
 Waiting for User Configuration and Awaiting Review are states rather than steps,
 because the tool stops indefinitely in each until the engineer acts. Every other
-state could be interpretted as an action and is transient and leaves of its own accord.
+state could be interpreted as an action: it is transient and leaves of its own
+accord.
 
 \paragraph{Nothing is written before review.}
 Writing is reachable only through Awaiting Review and only on acceptance. Every
@@ -97,3 +99,14 @@ route.
 Accept and deny are drawn through an explicit decision node rather than as two
 transitions leaving the state directly, which makes the branch visible at a
 glance.
+
+\paragraph{The trigger that starts a session.}
+\emph{Click on Toolbar} names how the engineer invokes the tool, not where the
+tool runs. In the committed deliverable the invocation is a command line; under
+\req{FS-1} the same transition is fired by a GENESYS script behind a toolbar
+button. The states and transitions are the same either way, which is why the
+diagram does not distinguish them.
+
+\paragraph{Review as a requirement, not a convenience.}
+That no path reaches \emph{Writing} except through \emph{Awaiting Review} and an
+acceptance is \req{CM-3}, and the guarantee it provides is \req{NFR-3}.

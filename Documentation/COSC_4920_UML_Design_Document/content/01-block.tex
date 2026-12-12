@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{Block Diagram}
 \label{ch:block}
 
@@ -13,10 +14,16 @@ vendor assemblies to a single component.
 
 \section{Elements}
 
-The diagram is divided into two groups. \emph{In GENESYS} holds the components
-that run inside the host application. \emph{.NET Process} holds those that run
-separately. The GENESYS Model and the Code Repository sit outside both, because
-the tool reads and writes them but does not implement either.
+The diagram is divided into two groups, and the labels describe dependencies
+rather than processes. \emph{In GENESYS} holds the components that link against
+the GENESYS assemblies and therefore run on a machine with a licensed GENESYS
+installation. \emph{.NET Process} holds those that do not, and can run anywhere.
+
+Neither group runs inside the GENESYS process. The committed deliverable is a
+separate application running in parallel to GENESYS, and \req{FS-1}, which would
+have a GENESYS script start and control it, leaves that arrangement unchanged.
+The GENESYS Model and the Code Repository sit outside both groups, because the
+tool reads and writes them but does not implement either.
 
 \begin{longtable}{L{0.22\textwidth}L{0.70\textwidth}}
 	\caption{Block diagram elements}\label{tab:block-elements}\\
@@ -45,9 +52,9 @@ the tool reads and writes them but does not implement either.
 	\addlinespace
 
 	Abstraction & Applies significance rules in both directions, discarding
-	constructs that do not belong at the level a systems engineer reads. Sits
-	between the extractor and the mapper, and between the mapper and the
-	generator. \\
+	constructs that do not belong at the level a systems engineer reads. The
+	component \req{NFR-8} rests on. Sits between the extractor and the mapper, and
+	between the mapper and the generator. \\
 	\addlinespace
 
 	Code Generator & Emits source implementing a model's control flow, and writes
@@ -75,7 +82,7 @@ between the extractor and the generator rather than inside either.
 \section{Design Decisions}
 
 \paragraph{Process boundary.}
-The vendor client assemblies target .NET Framework 4.x, while the compiler
+The vendor client assemblies target .NET Framework 4.8, while the compiler
 platform used for extraction targets a current .NET runtime. Loading both into
 one process risks assembly version conflicts, and a fault in the parser would
 otherwise terminate the host application. This separation cannot be retrofitted
@@ -95,3 +102,56 @@ consistently, whichever direction the translation runs.
 The GENESYS Model and the Code Repository are drawn outside the process groups
 to make clear that neither is built by this project, and that the tool performs
 no version control operations of its own.
+
+\paragraph{No diagramming component.}
+Nothing in the diagram draws anything. GENESYS generates its views from entities
+and relationships rather than storing pictures, so the tool creates entities and
+produces no layout, geometry or formatting. This is \req{CM-5}, and it is why no
+graph layout or drawing library appears anywhere in the design.
+
+\section{Implementation Structure}
+\label{sec:implementation}
+
+Each component is implemented in one of three projects. The division follows the
+process boundary above: the two components that need the vendor assemblies sit in
+one project, the three that need the compiler sit in another, and the model they
+exchange sits in a library both can reference.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}}
+	\caption{Components and the projects that implement them}\label{tab:implementation}\\
+	\toprule
+	\textbf{Component} & \textbf{Project} & \textbf{Notes} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Component} & \textbf{Project} & \textbf{Notes} \\
+	\midrule
+	\endhead
+
+	Repository Client & \code{Pentateuch.Genesys} & .NET Framework 4.8. The only
+	component referencing \code{Vitech.Genesys.Client} and
+	\code{Vitech.Genesys.Common}. \\
+	\addlinespace
+	Model Mapper & \code{Pentateuch.Genesys} & Converts between Client API entity
+	types and the shared model. \\
+	\addlinespace
+	Code Extractor & \code{Pentateuch.Translator} & .NET 10. Opens a solution and
+	resolves symbols through Roslyn. \\
+	\addlinespace
+	Abstraction & \code{Pentateuch.Translator} & Operates on the shared model
+	rather than on either end's types, which is what lets one component serve both
+	directions. \\
+	\addlinespace
+	Code Generator & \code{Pentateuch.Translator} & Builds and formats syntax trees
+	through Roslyn. \\
+	\addlinespace
+	The representation\newline crossing the boundary & \code{Pentateuch.Absyn} &
+	.NET Standard 2.0, the only target both runtimes can reference. Holds the model
+	classes, and no behaviour. \\
+	\bottomrule
+\end{longtable}
+
+Two consequences follow. \code{Pentateuch.Translator} and \code{Pentateuch.Absyn}
+build and run with no GENESYS installation, which is \req{NFR-6}. And the
+mechanism by which the two programs exchange the shared model is not yet decided;
+\code{Pentateuch.Absyn} fixes what is exchanged, leaving only the transport open.

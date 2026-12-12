@@ -1,10 +1,11 @@
+% !TeX root = ../main.tex
 \chapter{Introduction}
 \label{ch:intro}
 
 \section{Purpose}
 
-This document presents the design for the GENESYS Code Import/Export Tool in
-Unified Modeling Language. It expresses the requirements agreed in the System
+This document presents the design for the GENESYS Translation Tool in Unified
+Modeling Language. It expresses the requirements agreed in the System
 Requirements Specification as a structural and behavioural design, so that
 implementation can proceed from a shared understanding of the system.
 
@@ -15,39 +16,51 @@ gathers those mappings into a single matrix.
 \section{System Under Design}
 
 The tool translates bidirectionally between models held in a GENESYS repository
-and source code held in an external repository. Three translations are specified:
-state machine to activity diagram, activity diagram to code, and code to state
-diagram. Each has its own activity diagram in Chapter~\ref{ch:activity}.
+and source code held in an external repository. The activity diagram is the
+pivot. Translation is specified as two reversible pairs that meet there: activity
+diagram to and from state diagram, both ends inside GENESYS, and activity diagram
+to and from code. Each of the four directions has its own activity diagram in
+Chapter~\ref{ch:activity}. Because the pairs meet at the activity diagram they
+compose, so a state diagram reaches code in two steps and a codebase reaches a
+state diagram in two.
 
 For the minimum viable product it is a terminal-based .NET application running in
-parallel to GENESYS and communicating through the GENESYS API, as stated in
-Section~2.3 of the requirements. Invoking it from the GENESYS interface, with the
-application running as a background service driven by a GENESYS script, is a
-stretch requirement rather than a committed one. The design therefore keeps the
-application separable from any interface placed in front of it.
+parallel to GENESYS and communicating through the GENESYS Client API. Invoking it
+from the GENESYS interface, with the application running as a background service
+driven by a GENESYS script, is \req{FS-1}, a stretch requirement rather than a
+committed one. The design therefore keeps the application separable from any
+interface placed in front of it.
+
+The solution is three projects, each on the runtime its dependencies require.
+\code{Pentateuch.Genesys} targets .NET Framework 4.8 and is the only project that
+references the vendor assemblies. \code{Pentateuch.Translator} targets .NET 10 and
+holds the compiler work. \code{Pentateuch.Absyn} targets .NET Standard 2.0, the
+only target both runtimes can reference, and holds the shared model the two
+exchange. Section~\ref{sec:implementation} maps the components of this design onto
+those projects.
 
 \section{Document Conventions}
 
 Every diagram carries a figure number and a caption, is referenced from the
-surrounding text, and is followed by a table explaining its elements. Where a
-diagram is still provisional, the gaps are stated explicitly rather than left for
-the reader to notice.
+surrounding text, and is followed by a table explaining its elements.
 
-The requirements specification states its requirements as bullet lists without
-identifiers. For traceability, this document assigns an identifier to each,
-numbered in the order it appears:
+Requirement identifiers are those defined in the System Requirements
+Specification and are used here unchanged:
 
-\begin{itemize}[nosep]
-	\item \req{SA-n} --- Section 3.1.1, State Diagrams to Activity Diagrams.
-	\item \req{AC-n} --- Section 3.1.2, Activity Diagrams to Code.
-	\item \req{CS-n} --- Section 3.1.3, Code to State Diagram.
-	\item \req{FS-n} --- Section 3.1.4, Stretch Functional Requirements.
-	\item \req{NFR-n} --- Section 3.2.1, Non-Functional, minimum viable product.
-	\item \req{NFS-n} --- Section 3.2.2, Non-Functional, stretch.
+\begin{itemize}
+	\item \req{CM-n} --- common to all translations.
+	\item \req{SA-n} --- state diagram to activity diagram.
+	\item \req{AS-n} --- activity diagram to state diagram.
+	\item \req{AC-n} --- activity diagram to code.
+	\item \req{CA-n} --- code to activity diagram.
+	\item \req{FS-n} --- stretch functional requirements.
+	\item \req{NFR-n} --- non-functional, minimum viable product.
+	\item \req{NFS-n} --- non-functional, stretch.
 \end{itemize}
 
-The full list, with the text each identifier stands for, is in
-Table~\ref{tab:traceability}.
+Table~\ref{tab:traceability} lists each identifier with the text it stands for
+and the diagram that realises it. \code{Pentateuch.*} names refer to the projects
+of the implementation, listed in Table~\ref{tab:implementation}.
 
 \section{Diagram Index}
 
@@ -63,7 +76,7 @@ Table~\ref{tab:traceability}.
 	\endhead
 	Block    & System composition and boundaries         & Chapter~\ref{ch:block} \\
 	Use case & Interaction between the actor and the tool & Chapter~\ref{ch:usecase} \\
-	Activity & The work performed in each of the three translations, one diagram each & Chapter~\ref{ch:activity} \\
+	Activity & The work performed in each translation direction, one diagram each & Chapter~\ref{ch:activity} \\
 	Sequence & Interaction between participants over time & Chapter~\ref{ch:sequence} \\
 	Class    & Static structure of the implementation     & Chapter~\ref{ch:class} \\
 	State    & Lifecycle of a tool session                & Chapter~\ref{ch:state} \\

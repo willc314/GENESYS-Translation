@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{Class Diagram}
 \label{ch:class}
 
@@ -46,6 +47,15 @@ Each class exposes a \texttt{translate()} operation. Translation is therefore a
 responsibility of the representation rather than of a separate converter, and
 the chain is traversed by calling \texttt{translate()} along it.
 
+The three map onto the projects of Table~\ref{tab:implementation}. \texttt{C\#}
+is Roslyn's view of source, held in \code{Pentateuch.Translator}.
+\texttt{Genesys Project} is the Client API's view of the repository, held in
+\code{Pentateuch.Genesys}. \texttt{Absyn} is \code{Pentateuch.Absyn} itself,
+compiled against .NET Standard 2.0 so that both of the others can reference it.
+That the class diagram and the block diagram decompose the system differently yet
+resolve to the same three projects is a reasonable check that neither
+decomposition is arbitrary.
+
 \section{Project Entities}
 
 A GENESYS project is made up of entities. The three the tool reads and writes
@@ -76,8 +86,14 @@ schema itself is organised.
 	\addlinespace
 
 	\texttt{State} & \texttt{relationships[]}, \texttt{targetsAndAttributes[]}
-	& A state in a state machine. Transitions are reached through
-	\texttt{relationships[]} rather than being a class of their own. \\
+	& A state in a state machine. Transitions appear through
+	\texttt{relationships[]} rather than as a class of their own here. That is a
+	simplification of the schema, in which a Transition is an entity class in its
+	own right, as Section~\ref{sec:genesys-schema} describes. The simplification
+	costs more than it did when the tool only read transitions, since
+	\req{AS-2.2} requires creating such an entity and attaching it at both ends.
+	The implementation therefore builds Transitions that this diagram does not
+	name. \\
 	\bottomrule
 \end{longtable}
 
@@ -106,3 +122,37 @@ class.
 \texttt{Function} is the only entity carrying \texttt{parameters[]}, since it is
 the only one that becomes a method signature. \texttt{Item} and \texttt{State}
 reach everything they need through relationships.
+
+\section{The GENESYS Schema the Mapper Targets}
+\label{sec:genesys-schema}
+
+The entity classes above are a deliberately thin view of a larger schema. Four
+properties of that schema constrain how the Model Mapper is written, and each was
+established by inspecting a project rather than taken from documentation.
+
+\paragraph{A transition is an entity, not an attribute.}
+A Transition is an entity class in its own right. A State reaches the transitions
+entering it through the \emph{entered by} relationship, and the trigger and guard
+are carried on the Transition entity rather than on the State. Creating a
+transition therefore means creating an entity and attaching it at both ends, not
+setting a field.
+
+\paragraph{Behaviour is carried by constructs.}
+Sequencing inside a function's behaviour diagram is held by behaviour constructs:
+Function, Loop, Loop Exit, Iterate, Select, Parallel, Replicate and Exit.
+Generation dispatches on these, so each maps to a control flow structure in the
+generated source, and extraction must produce them rather than something of its
+own devising. The set matches the construct types the GENESYS structure traversal
+interface exposes, so no construct can be silently unhandled.
+
+\paragraph{Classes and attributes are per project and may be aliased.}
+The schema is itself data. A project may rename ``Function'' to ``Activity''
+without affecting scripts or interchange, so a mapper that hard-codes class names
+breaks on a customised schema. The schema is read at run time instead, which is
+\req{CM-2}.
+
+\paragraph{Diagrams are generated, not stored.}
+GENESYS produces its views from entities and relationships on demand. There is no
+diagram object to create and no layout to populate, so the mapper's output is
+complete once the entities and relationships exist. This is \req{CM-5}, and it
+removes a whole category of work that a diagram-centric tool would carry.
