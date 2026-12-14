@@ -1,136 +1,785 @@
+% !TeX root = ../alda_g17.tex
 \chapter{Introduction}
 \label{ch:intro}
 
-\section{Purpose }
+\section{Purpose}
 
-Our task is to translate C\#/C code from databases in GENESYS and export them to a single repository. We will also be doing the inverse which would be taking an external repository and translating it to appropriate diagrams by representing it as the correct table structure within a GENESYS database. This will help speed up the process of modeling new systems and building logic simulations.
+The GENESYS Translation Tool moves behavioural design between a GENESYS
+repository and a source code repository, in both directions, and leaves the two
+reconcilable afterwards. The aim is that an engineer who models in GENESYS can
+share that logic as code, and that existing code can be brought into GENESYS
+without being rebuilt by hand.
+
+The activity diagram is the pivot. Translation is specified as two reversible
+pairs that meet there:
+
+\begin{description}
+  \item[Activity diagram \(\leftrightarrow\) state diagram] Both directions
+    entirely within GENESYS.
+  \item[Activity diagram \(\leftrightarrow\) code] Generation to C\# or
+    Visual Basic, and extraction from an existing solution.
+\end{description}
+
+Each pair is specified in its own right, so either can be used on its own.
+Because they meet at the activity diagram they also compose, so a state diagram
+reaches code in two steps and a codebase reaches a state diagram in two.
+
+Routing both pairs through the activity diagram is a deliberate choice rather
+than a convenience. A control flow graph extracted from source is a set of basic
+blocks joined by conditional edges, which is what an activity diagram already
+is, so extraction maps onto it without inventing structure the source does not
+contain. The GENESYS behaviour constructs that carry sequencing, listed in
+\textbf{C-11}, are activity constructs for the same reason. Holding one pivot
+also means a model and its code are compared in the same representation when the
+two are reconciled, rather than through an intervening translation.
+
+The governing criterion, taken from the client, is that an engineer should be
+able to read a generated diagram and understand the system's behaviour without
+reading its code. Where that criterion conflicts with structural fidelity to the
+source, readability takes priority. It is stated as \req{NFR-8} and verified by
+test V-1.
 
 \section{Intended Audience}
 
-The intended audience are engineers using GENESYS to model their projects who want to be able to quickly share model ideas across different formats.  
+The engineers and systems engineers who model in GENESYS and want to move logic
+between the model and code without rebuilding it. Secondarily, the development
+team, who implement against this document, and any later maintainer, who needs
+to tell which constraints are imposed and which were chosen.
 
 \section{Intended Use}
 
-An app that can run parallel to GENESYS, connect to external repositories, and bidirectionally translate UML-style logic, activity, and state diagrams to code.
+A terminal-based .NET application that runs in parallel to GENESYS, connects to
+a GENESYS repository through the GENESYS Client API, reads from and writes to a
+local source repository, and performs one translation per invocation.
+
+Each translation presents what it proposes to change and writes nothing until
+the user accepts. The tool performs no version control operations of its own;
+the user manages those as they already do.
 
 \section{Product Scope}
 
-Be able to compile and de-compile any valid code/state diagram with proper error handling. No features beyond translating code, this will just run as a local executable that can interface with GENESYS and have repositories initialized into its app data for translation.
+In scope: both translation pairs above and all four directions within them, the
+abstraction rules that keep generated diagrams readable, and the reporting that
+tells the user what the tool could not translate.
+
+Out of scope:
+
+\begin{itemize}
+  \item Languages other than C\# and Visual Basic, C in particular.
+  \item Version control operations performed by the tool.
+  \item Diagram layout, positioning or formatting. GENESYS generates diagrams
+        from entities, so the tool creates entities and relationships only. See
+        \textbf{C-6}.
+  \item Recovering detail that the abstraction discards. A code, diagram, code
+        cycle is not expected to reproduce the original source. See \textbf{C-10}.
+  \item Concurrent multi-user editing of one model through the tool.
+\end{itemize}
+
+\subsection*{On the exclusion of C}
+
+Earlier drafts described translating C alongside C\#. The team has since decided
+against it, for two reasons.
+
+The first is portability. C's behaviour varies with the compiler and the target
+machine in ways the language leaves implementation-defined, and manual memory
+management means a translation can be structurally correct and still describe a
+program that behaves differently elsewhere. This was identified as the single
+risk in the first revision of this document, and excluding C is the response to
+it.
+
+The second is fidelity. Pointer arithmetic, macros and unrestricted jumps do not
+map onto the behaviour constructs a GENESYS model is built from, so a faithful
+translation of arbitrary C is not achievable within this project. A translation
+that is close but wrong is worse than none, given that the output is intended to
+be read as a specification of the system.
+
+Excluding C also keeps the analysis within one compiler platform. Roslyn covers
+C\# and Visual Basic, so both supported languages are served by a single front
+end; C would have required a second, with its own semantic model and its own
+mapping onto the shared abstract syntax.
+
+\section{Requirement Identifiers}
+\label{sec:identifiers}
+
+Requirements in Chapter~\ref{ch:requirements} carry identifiers so that the UML
+Design Document and the Tool Selection Document can refer to them precisely.
+
+\begin{description}
+  \item[CM-n] Common to all translations.
+  \item[SA-n] State diagram to activity diagram.
+  \item[AS-n] Activity diagram to state diagram.
+  \item[AC-n] Activity diagram to code.
+  \item[CA-n] Code to activity diagram.
+  \item[FS-n] Stretch functional requirements.
+  \item[NFR-n] Non-functional, minimum viable product.
+  \item[NFS-n] Non-functional, stretch.
+\end{description}
+
+The four translation prefixes name the source first and the target second, so
+\textbf{SA-n} is state to activity and \textbf{AS-n} is its reverse.
+
+Constraints are \textbf{C-n}, assumptions \textbf{A-n}, and risks \textbf{R-n}.
 
 \section{Risk Definition}
+\label{sec:risks}
 
-Portability of C across different devices, which can lead to memory corruption and unfaithful translations.  
+Each risk below names a condition, its consequence, a mitigation, and what the
+team does instead if the mitigation fails. Risks are listed in rough order of
+exposure rather than of likelihood.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.05\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}}
+  \caption{Risk register}\label{tab:risks}\\
+  \toprule
+  \textbf{ID} & \textbf{Condition and consequence} & \textbf{Mitigation} & \textbf{Fallback} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Condition and consequence} & \textbf{Mitigation} & \textbf{Fallback} \\
+  \midrule
+  \endhead
+
+  R-1 & Writing to the repository through the Client API is still unproven. Only
+  reads have been exercised so far. If entity creation is not permitted, no
+  translation can deliver its output.
+  & Prove a single entity create, update and delete before any dependent work.
+  & Generate interchange files for manual import, which is weakened by
+  \textbf{C-5}. \\
+  \addlinespace
+
+  R-2 & The exchange mechanism between the two programs has not been chosen, so
+  neither half can yet drive the other.
+  & \code{Pentateuch.Absyn} already fixes what is exchanged, so only the
+  transport is open.
+  & Serialised messages over standard streams, which needs no shared state. \\
+  \addlinespace
+
+  R-3 & Node-locked licences and a limited number of activations restrict who can
+  test against GENESYS.
+  & Two of the three projects build and run with no licence, so most work is
+  unblocked.
+  & Share one licensed machine for the GENESYS-facing work. \\
+  \addlinespace
+
+  R-4 & The client's code is driven by frameworks, events or reflection rather
+  than explicit control flow, so extraction yields little of substance.
+  & Request representative source early and inspect it before finalising the
+  extraction design.
+  & Narrow the scope to the subset that does map. \\
+  \addlinespace
+
+  R-5 & A method's control flow does not reduce to nested activity constructs,
+  because of early returns, breaks from nested loops, or jumps.
+  & Detect and report the construct responsible rather than emit an incorrect
+  diagram, as \textbf{CA-8} requires.
+  & Mitigated by design. \\
+  \addlinespace
+
+  R-6 & There are no automated tests. Running the two programs is currently the
+  only check.
+  & Two of the three projects can be tested on any machine, so the gap is a
+  scheduling matter rather than a licensing one.
+  & Add tests before the build semester rather than during it. \\
+  \addlinespace
+
+  R-7 & Requirements continue to expand. Round-trip reconciliation, GENESYS
+  interface integration and additional languages have each surfaced as wants.
+  & This document, with stretch requirements recorded separately from committed
+  ones.
+  & Any addition after sign-off is assessed against the remaining schedule. \\
+  \addlinespace
+
+  R-8 & Integration is compressed into the final weeks and the deliverable
+  slips.
+  & Build a thin end-to-end slice early, and reserve the final sprint for
+  integration and documentation with no new features.
+  & Deliver the committed translations and drop the stretch set. \\
+  \addlinespace
+
+  R-9 & Models produced by the tool exceed GENESYS University Edition limits
+  during development.
+  & Test against representative rather than maximal models.
+  & Request a commercial licence through the client. \\
+  \bottomrule
+\end{longtable}
 
 \chapter{Overall Description}
-\label{Overall Description}
+\label{ch:overall}
 
 \section{User Classes and Characteristics}
 
-Engineers and project managers use GENESYS.
+\begin{description}
+  \item[Systems engineer] Fluent in GENESYS and in behavioural modelling. Does
+    not necessarily read source code. The primary user, and the reader the
+    readability criterion in Section~1.1 is written for.
 
+  \item[Software engineer] Reads and writes the C\# or Visual Basic source. Uses
+    GENESYS occasionally. Supplies the code that extraction consumes and
+    completes the bodies that generation leaves as prototypes.
+
+  \item[Project manager] Reads the resulting models but does not operate the
+    tool.
+
+  \item[Maintainer] Inherits the tool after the project ends. Not a user of the
+    translations, but the reason handover documentation is a requirement.
+\end{description}
 
 \section{User Needs}
 
-Translate C\#/C code to relational schema in a database using logic which GENESYS is able to display to the user. Be able to take abstract GENESYS logic diagrams and convert them to barebone C\#/C script external to the GENESYS app. Diagrams and database tables in GENESYS are structured by its modeling language, CSDL (see Appendix~\ref{app:glossary}), so translations must produce entities, relationships, and attributes that conform to the GENESYS schema. 
+\begin{enumerate}
+  \item Express behaviour already captured as a GENESYS state machine as an
+    activity diagram, without re-entering it.
+  \item Express an activity diagram as a state machine, for behaviour that is
+    better read as a set of modes and the events that move between them.
+  \item Obtain compilable C\# or Visual Basic that implements an activity
+    diagram, with the detailed logic left to the engineer.
+  \item Bring the behaviour of an existing codebase into GENESYS as an activity
+    diagram, without rebuilding it by hand, and from there as a state machine if
+    that is the more useful view.
+  \item Have translations produce entities, relationships and attributes that
+    conform to the GENESYS schema, since diagrams in GENESYS are generated from
+    those rather than drawn.
+  \item See what a translation proposes before it is applied, and see what it
+    could not translate.
+\end{enumerate}
 
 \section{Operating Environment}
 
-Current goal will be a terminal-based .NET application that runs in parallel to GENESYS and properly communicates via GENESYS' API to the database that GENESYS projects run on. There are also options for a possible in-app GUI supported by the in-app C\#/Visual basic scripting features. 
+The tool is a .NET solution of three projects, each on the runtime that suits
+it, with a shared library between them. The division follows from \textbf{C-1}:
+the GENESYS Client API targets .NET Framework 4.8, while the analysis work is
+better served by a current runtime.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}}
+  \caption{Projects and their target frameworks}\label{tab:projects}\\
+  \toprule
+  \textbf{Project} & \textbf{Target} & \textbf{Role} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Project} & \textbf{Target} & \textbf{Role} \\
+  \midrule
+  \endhead
+  \code{Pentateuch.Genesys} & .NET Framework 4.8 & Talks to GENESYS through its
+  Client API. The only project that references the vendor assemblies. \\
+  \addlinespace
+  \code{Pentateuch.Translator} & .NET 10 & Reads and writes source code with
+  Roslyn. Never shares a process with GENESYS. \\
+  \addlinespace
+  \code{Pentateuch.Absyn} & .NET Standard 2.0 & The shared model classes that
+  represent a translation in progress. Referenced by both programs. \\
+  \bottomrule
+\end{longtable}
+
+.NET Standard 2.0 is used for the shared library because it is the highest
+version .NET Framework supports, and therefore the only target both runtimes can
+reference. It is not a preference but the only option that spans both sides.
+
+Development uses Visual Studio 2026 with the .NET desktop development workload,
+which supplies both frameworks, against GENESYS 2026 University Edition. The
+GENESYS assemblies are referenced from each developer's own installation rather
+than committed to the repository, since they are licensed; a \code{GenesysDir}
+environment variable overrides the default install path.
+
+\section{External Interfaces}
+\label{sec:interfaces}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}}
+  \caption{External interfaces}\label{tab:interfaces}\\
+  \toprule
+  \textbf{Interface} & \textbf{Direction} & \textbf{Notes} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Interface} & \textbf{Direction} & \textbf{Notes} \\
+  \midrule
+  \endhead
+
+  GENESYS Client API & Read and write & \code{Vitech.Genesys.Client} and
+  \code{Vitech.Genesys.Common}. Authentication, project selection, schema read,
+  and entity and relationship access. Requires a licensed local installation and
+  the Sentinel licensing components. \\
+  \addlinespace
+
+  GENESYS REST API & Unavailable & Exists, but enabling it requires
+  administrative configuration the team does not have. See \textbf{C-2}. \\
+  \addlinespace
+
+  Roslyn & Read and write & \code{Microsoft.CodeAnalysis.CSharp} for syntax trees,
+  the semantic model and control flow analysis;
+  \code{Microsoft.CodeAnalysis.CSharp.Workspaces} for editing and formatting;
+  \code{Microsoft.CodeAnalysis.Workspaces.MSBuild} for opening a solution and
+  resolving its references. \\
+  \addlinespace
+
+  Source repository & Read and write & Source files on disk. Expected to be under
+  Git, which supplies rename detection the tool would otherwise implement, but
+  the tool performs no version control operations itself. \\
+  \bottomrule
+\end{longtable}
 
 \section{Constraints}
+\label{sec:constraints}
 
-Must run on Windows with the GENESYS app.
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.84\textwidth}}
+  \caption{Constraints}\label{tab:constraints}\\
+  \toprule
+  \textbf{ID} & \textbf{Constraint} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Constraint} \\
+  \midrule
+  \endhead
+
+  C-1 & The GENESYS Client API assemblies target .NET Framework 4.8. Code calling them must target the same framework, which is why the solution is split across runtimes. \\
+  \addlinespace
+  C-2 & The GENESYS REST API is not available to this project. All model access goes through the Client API. \\
+  \addlinespace
+  C-3 & GENESYS loads its own copy of Roslyn in order to compile the scripts it supports. Two versions of the same assembly cannot coexist in one process, so analysis code cannot run inside GENESYS. This constrains \textbf{FS-1} rather than the committed deliverable. \\
+  \addlinespace
+  C-4 & A licensed local GENESYS installation and its Sentinel licensing components must be present wherever the tool runs. \\
+  \addlinespace
+  C-5 & GENESYS University Edition, used for development, limits each class to 2{,}000 elements and each project to 10{,}000 entities, watermarks diagram output, opens one project at a time, and uses an interchange format that is not compatible with commercial GENESYS. \\
+  \addlinespace
+  C-6 & Diagrams in GENESYS are views generated from the repository rather than stored pictures. The tool therefore creates entities and relationships and produces no layout, geometry or formatting. \\
+  \addlinespace
+  C-7 & Entity classes and attributes are defined per project and may be aliased, so the tool must read the schema at run time rather than assume class names. \\
+  \addlinespace
+  C-8 & Enumerating execution paths is intractable, since the count grows exponentially with branches and is unbounded in the presence of loops. Completeness is therefore defined as branch coverage of the control flow graph, never path coverage. \\
+  \addlinespace
+  C-9 & Windows only, matching GENESYS. \\
+  \addlinespace
+  C-10 & The abstraction is lossy by design, so a code, diagram, code cycle is not an identity transformation. \\
+  \addlinespace
+  C-11 & Sequencing in a GENESYS behaviour diagram is carried by the behaviour constructs Function, Loop, Loop Exit, Iterate, Select, Parallel, Replicate and Exit. Translations must produce and consume these rather than constructs of their own devising. The set matches the construct types the GENESYS structure traversal interface exposes, so no construct can be silently unhandled. \\
+  \addlinespace
+  C-12 & A state machine has no construct expressing simultaneity, so the parallel construct of \textbf{C-11} has no state machine equivalent. The activity to state direction is therefore lossy wherever parallelism is present, which is why \textbf{AS-3} requires it to be reported rather than flattened. \\
+  \bottomrule
+\end{longtable}
 
 \section{Assumptions}
+\label{sec:assumptions}
 
-Imported or exported code will be logically valid. Users will be running on Windows 10/11 operating systems.
+These are assumptions rather than confirmed facts. Each one invalidated causes
+rework, and the material ones are tracked in Table~\ref{tab:risks}.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.84\textwidth}}
+  \caption{Assumptions}\label{tab:assumptions}\\
+  \toprule
+  \textbf{ID} & \textbf{Assumption} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Assumption} \\
+  \midrule
+  \endhead
+
+  A-1 & The GENESYS Client API permits creating and updating entities, not only reading them. Unproven; see \textbf{R-1}. \\
+  \addlinespace
+  A-2 & Imported or exported code is logically valid, and a solution handed to the tool builds with its references resolvable. \\
+  \addlinespace
+  A-3 & The code the tool analyses expresses behaviour as explicit control flow rather than entirely through framework callbacks or reflection. \\
+  \addlinespace
+  A-4 & GENESYS activity and state entity classes can represent the constructs the translations need, including decisions, loops, guards and parallel branches. \\
+  \addlinespace
+  A-5 & Models produced stay within the University Edition limits of \textbf{C-5} during development. \\
+  \addlinespace
+  A-6 & Users run Windows 10 or 11 with GENESYS installed. \\
+  \bottomrule
+\end{longtable}
 
 \newpage
 
-
-
-
 \chapter{Requirements}
-\label{Requirements}
-
-%\section{User Interfaces}
+\label{ch:requirements}
 
 \section{Functional Requirements}
-\subsection{State Diagrams to Activity Diagrams}
-\begin{itemize}
-  \item Tool shall read a state machine from GENESYS, including all states, transitions, triggers, conditions and entry and exit behavior.
-  \item Tool shall create an activity diagram in the repository representing that state machine's behavior.
-  \item Have an option to see all possible states and transitions presented in activity diagram outputs.
-\end{itemize}
 
-\subsection{Activity Diagrams to Code}
+\subsection{Common to All Translations}
+\label{sec:fr-common}
 
-\begin{itemize}
-  \item Tool shall read an activity diagram we generate similar to GENESYS' and generate C\# or Visual Basic code while implementing its control flow.
-  \item Each activity node shall become a class. The tool shall generate function prototypes attached to each 'function' class that has been generated from GENESYS.
-  \item Forks, loops and merges shall become that of the corresponding external language 
-  \item Generated code should be compile-able.
-\end{itemize}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Requirements common to all translations}\label{tab:fr-common}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
 
+  CM-1 & \textbf{The tool shall establish access to a GENESYS project.} &  \\
+  CM-1.1 & Connect to a GENESYS repository and authenticate against it. & V-13 \\
+  CM-1.2 & Open a named project and make its contents available to the translation. & V-13 \\
+  \addlinespace
+  CM-2 & \textbf{The tool shall work from the schema the project actually defines.} &  \\
+  CM-2.1 & Read the project schema at run time. & V-13 \\
+  CM-2.2 & Address entity classes and attributes by what the schema reports, rather than by assumed names, so that a project using aliased names is handled correctly. & V-13 \\
+  \addlinespace
+  CM-3 & \textbf{The tool shall obtain the user's consent before changing anything.} &  \\
+  CM-3.1 & Present what it proposes to change, on whichever side the change falls. & V-9 \\
+  CM-3.2 & Write nothing, to either the model or the repository, until the user accepts. & V-9 \\
+  \addlinespace
+  CM-4 & \textbf{The tool shall report what it could not translate rather than omitting it silently.} &  \\
+  CM-4.1 & Symbols in the source that could not be resolved. & V-17 \\
+  CM-4.2 & Model elements that could not be mapped. & V-2 \\
+  \addlinespace
+  CM-5 & The tool shall create entities and relationships only, and shall not attempt to produce diagram layout or formatting. & Inspection \\
+  \bottomrule
+\end{longtable}
 
-\subsection{Code to State Diagram}
+\subsection{Activity and State Diagrams}
+\label{sec:fr-state-pair}
 
-\begin{itemize}
-  \item Tool shall load a code repository and extract a control flow graph.
-  \item User shall define initial variable conditions and translation shall begin from there and follow calls to a designated depth.
-  \item Output shall cover every branch possible if proper initial conditions are defined.
-  \item Loops and recursive calls shall be represented as a single item in the diagram, not expanded for each occurrence. These will be represented as states that call themselves with different types of transitions.
-  \item Unused variables, methods, or classes shall be reported to the user.
-  \item Tool shall provide names for each generated state extracted from information in the code.
-\end{itemize}
+Both directions of this pair run entirely within GENESYS, reading and writing
+entities in the same repository. Each is specified separately, because neither is
+the inverse of the other in practice. \textbf{C-12} records the construct that
+has no equivalent in the activity to state direction.
+
+\subsubsection{State Diagram to Activity Diagram}
+\label{sec:fr-sa}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{State diagram to activity diagram requirements}\label{tab:fr-sa}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
+
+  SA-1 & \textbf{The tool shall read a state machine from GENESYS in full.} &  \\
+  SA-1.1 & All states, with their entry and exit behaviours. & V-2 \\
+  SA-1.2 & All transitions, with the state each leaves and the state each enters. & V-2 \\
+  SA-1.3 & The trigger and the guard condition carried on each transition. & V-2 \\
+  \addlinespace
+  SA-2 & \textbf{The tool shall create an activity diagram representing that behaviour.} &  \\
+  SA-2.1 & An action node for each state behaviour. & V-2 \\
+  SA-2.2 & A decision node for each guarded transition, with one outgoing edge per guard. & V-2 \\
+  SA-2.3 & A control flow edge for each transition, joining the nodes of the states it connects. & V-2 \\
+  \addlinespace
+  SA-3 & The tool shall offer an option to show all possible states and transitions in activity diagram outputs, including those the traversal did not reach. & V-3 \\
+  \bottomrule
+\end{longtable}
+
+\subsubsection{Activity Diagram to State Diagram}
+\label{sec:fr-as}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Activity diagram to state diagram requirements}\label{tab:fr-as}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
+
+  AS-1 & \textbf{The tool shall read an activity diagram from GENESYS in full.} &  \\
+  AS-1.1 & All action nodes, with the behaviour each carries. & V-18 \\
+  AS-1.2 & All decision nodes, with the guard condition on each outgoing edge. & V-18 \\
+  AS-1.3 & All control flow edges, with the nodes each joins. & V-18 \\
+  AS-1.4 & The behaviour constructs of \textbf{C-11} that carry the diagram's sequencing. & V-18 \\
+  \addlinespace
+  AS-2 & \textbf{The tool shall create a state machine representing that behaviour.} &  \\
+  AS-2.1 & A state for each action node, named from that node. & V-18 \\
+  AS-2.2 & A transition entity for each control flow edge, attached to the state it leaves and the state it enters. & V-18 \\
+  AS-2.3 & The guard of a decision node carried on each transition leaving it. & V-18 \\
+  AS-2.4 & A loop construct becomes a transition returning to an earlier state, rather than a repeated sequence of states. & V-18 \\
+  \addlinespace
+  AS-3 & Where an activity construct has no state machine equivalent, the tool shall report the construct and the node responsible rather than produce a state machine that misrepresents it. The parallel construct of \textbf{C-12} is the case this addresses. & V-19 \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Activity Diagrams and Code}
+\label{sec:fr-code-pair}
+
+This pair crosses between the GENESYS repository and a source repository.
+Generation leaves method bodies as prototypes for an engineer to complete.
+Extraction reads an existing solution, including source the tool did not
+generate.
+
+\subsubsection{Activity Diagram to Code}
+\label{sec:fr-ac}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Activity diagram to code requirements}\label{tab:fr-ac}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
+
+  AC-1 & The tool shall read an activity diagram and generate C\# or Visual Basic code implementing its control flow. & V-4 \\
+  \addlinespace
+  AC-2 & \textbf{Each activity node shall become a class carrying its prototypes.} &  \\
+  AC-2.1 & A class is generated for each activity node. & V-4 \\
+  AC-2.2 & A function prototype is attached to each generated function class, its signature derived from the inputs and outputs of the corresponding function. & V-4 \\
+  \addlinespace
+  AC-3 & Forks, loops and merges shall become the corresponding constructs of the target language. & V-4 \\
+  \addlinespace
+  AC-4 & Generated code shall compile. & V-4 \\
+  \bottomrule
+\end{longtable}
+
+\subsubsection{Code to Activity Diagram}
+\label{sec:fr-ca}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Code to activity diagram requirements}\label{tab:fr-ca}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
+
+  CA-1 & \textbf{The tool shall extract a control flow graph from a code repository.} &  \\
+  CA-1.1 & Load a solution and resolve its project references. & V-5 \\
+  CA-1.2 & Resolve symbols through the compiler's semantic model rather than by syntax alone, so that a call is matched to the method it invokes. & V-5 \\
+  CA-1.3 & Build a control flow graph for each method reached. & V-5 \\
+  \addlinespace
+  CA-2 & \textbf{The tool shall create an activity diagram representing that control flow.} &  \\
+  CA-2.1 & An action node for each basic block of the control flow graph. & V-5 \\
+  CA-2.2 & A decision node for each branch, with one outgoing edge per branch condition. & V-5 \\
+  CA-2.3 & A control flow edge for each edge of the graph, joining the nodes of the blocks it connects. & V-5 \\
+  CA-2.4 & A loop construct for each loop in the graph, rather than an unrolled sequence of nodes. & V-6 \\
+  \addlinespace
+  CA-3 & \textbf{The user shall control where translation starts and how far it goes.} &  \\
+  CA-3.1 & The user supplies the entry point and the initial variable conditions, and translation begins there. & V-14 \\
+  CA-3.2 & Calls are followed to a depth the user designates, and no further. & V-14 \\
+  \addlinespace
+  CA-4 & Output shall cover every branch of the extracted control flow graph when initial conditions are properly defined. Completeness is branch coverage as defined in \textbf{C-8}, not path coverage. & V-5 \\
+  \addlinespace
+  CA-5 & A recursive or mutually recursive call shall become a single item, not an expansion per level. & V-6 \\
+  \addlinespace
+  CA-6 & Unused variables, methods and classes shall be reported to the user. & V-8 \\
+  \addlinespace
+  CA-7 & The tool shall derive a name for each generated node from information in the code. & V-15 \\
+  \addlinespace
+  CA-8 & Where a method's control flow cannot be reduced to nested constructs, the tool shall report the method and the construct responsible rather than produce an incorrect diagram. & V-7 \\
+  \bottomrule
+\end{longtable}
 
 \subsection{Stretch Functional Requirements}
+\label{sec:fr-stretch}
 
-\begin{itemize}
-  \item All functionality should be accessed via GENESYS GUI powered by GENESYS scripting, likely running our main app as a microservice in the background that can be started/controlled from the GENESYS script. 
-  \item After using the tool a status window should show up, displaying where the model and code has changed, and delineating whether an operation successful or not.
-  \item Renames and file moves either in GENESYS or in the code repository should be reconciled appropriately rather than the tool being treated as a deletion and a creation.
-\end{itemize}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Stretch functional requirements}\label{tab:fr-stretch}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
 
+  FS-1 & All functionality shall be accessible from the GENESYS interface via GENESYS scripting, with the application running as a background service the script starts and controls. Constrained by \textbf{C-3}. & Inspection \\
+  \addlinespace
+  FS-2 & \textbf{A status window shall follow each translation.} &  \\
+  FS-2.1 & It shows where the model and the code have changed. & Inspection \\
+  FS-2.2 & It states whether the operation succeeded. & Inspection \\
+  \addlinespace
+  FS-3 & \textbf{Renames and file moves shall be reconciled rather than treated as a deletion followed by a creation.} &  \\
+  FS-3.1 & Where a symbol or file is renamed or moved in the code repository. & Inspection \\
+  FS-3.2 & Where an entity is renamed in GENESYS. & Inspection \\
+  \bottomrule
+\end{longtable}
 
-\section{Non Functional Requirements}
+\section{Non-Functional Requirements}
+
 \subsection{Minimum Viable Product}
+\label{sec:nfr}
 
-\begin{itemize}
-  \item Intuitive for engineers.
-  \item A failure in the tool shall not terminate GENESYS.
-  \item A canceled or failed operation shall not leave any changes in a partially written state.
-  \item The same inputs and configuration shall always produce the same output. 
-  \item The tool shall only run on windows, matching GENESYS. 
-\end{itemize}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Non-functional requirements, minimum viable product}\label{tab:nfr}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
 
+  NFR-1 & The tool shall be operable by an engineer without reference to its source code. & Inspection \\
+  \addlinespace
+  NFR-2 & A failure in the tool shall not terminate GENESYS. & V-10 \\
+  \addlinespace
+  NFR-3 & A cancelled or failed operation shall leave no changes partially written, in either the model or the repository. & V-9 \\
+  \addlinespace
+  NFR-4 & The same inputs and configuration shall always produce the same output, including the ordering of generated elements. & V-11 \\
+  \addlinespace
+  NFR-5 & The tool shall run on Windows only, matching GENESYS. & Inspection \\
+  \addlinespace
+  NFR-6 & The projects that do not reference the GENESYS assemblies shall build and run without a GENESYS installation, so that development is not limited by the number of licence activations. & V-12 \\
+  \addlinespace
+  NFR-7 & Each translation shall write a log of its inputs, configuration and results, sufficient to explain an outcome after the fact. & V-16 \\
+  \addlinespace
+  NFR-8 & A diagram the tool generates shall be understandable by an engineer who has not read the code or model it was generated from. This is the governing criterion of Section~1.1. & V-1 \\
+  \bottomrule
+\end{longtable}
 
-\subsection{Product Stretch}
+\subsection{Stretch}
+\label{sec:nfs}
 
-\begin{itemize}
-  \item Translation speed optimization.
-  \item The tool should remain responsive on large repositories. 
-  \item The tool should complete its operation within reasonable lengths of time depending on translation size.
-\end{itemize}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\textwidth}>{\raggedright\arraybackslash}p{0.67\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}}
+  \caption{Non-functional requirements, stretch}\label{tab:nfs}\\
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Requirement} & \textbf{Verified by} \\
+  \midrule
+  \endhead
 
- \newpage
+  NFS-1 & Translation speed optimisation. & Inspection \\
+  \addlinespace
+  NFS-2 & The tool should remain responsive on large repositories. & Inspection \\
+  \addlinespace
+  NFS-3 & The tool should complete its operation within a reasonable time for the size of the translation. & Inspection \\
+  \bottomrule
+\end{longtable}
+
+\section{Verification}
+\label{sec:verification}
+
+Each test below establishes that a requirement is met. Requirements not listed
+are verified by inspection of the delivered system.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.07\textwidth}>{\raggedright\arraybackslash}p{0.55\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}}
+  \caption{Verification}\label{tab:verification}\\
+  \toprule
+  \textbf{ID} & \textbf{Test} & \textbf{Verifies} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{ID} & \textbf{Test} & \textbf{Verifies} \\
+  \midrule
+  \endhead
+
+  V-1 & An engineer with systems engineering background and no familiarity with the source codebase reads a generated diagram and correctly describes what the system does. Evaluated with at least three such readers. & NFR-8 \\
+  \addlinespace
+  V-2 & Every state and transition in a sample state machine appears in the generated activity diagram, with unmapped elements reported. & SA-1.1 to SA-1.3, SA-2.1 to SA-2.3, CM-4.2 \\
+  \addlinespace
+  V-3 & With the option of SA-3 enabled, states not reached by the traversal appear in the output; with it disabled, they do not. & SA-3 \\
+  \addlinespace
+  V-4 & Code generated from an activity diagram compiles with empty prototype bodies in place, and each node has yielded a class carrying its prototypes. & AC-1, AC-2.1, AC-2.2, AC-3, AC-4 \\
+  \addlinespace
+  V-5 & For a test solution with known control flow, every branch of the control flow graph is represented in the generated activity diagram, verified against a hand-built expected output. & CA-1.1 to CA-1.3, CA-2.1 to CA-2.3, CA-4 \\
+  \addlinespace
+  V-6 & A recursive method and a loop each produce one element rather than one per occurrence. & CA-2.4, CA-5 \\
+  \addlinespace
+  V-7 & A method with an early return from inside a nested loop is reported as unstructurable, naming the construct, rather than producing a diagram. & CA-8 \\
+  \addlinespace
+  V-8 & A deliberately unused class and variable are both named in the report. & CA-6 \\
+  \addlinespace
+  V-9 & A translation cancelled at the review step leaves the model and the repository byte-identical to their state before it ran, and the change set shown beforehand listed what would have been written. & CM-3.1, CM-3.2, NFR-3 \\
+  \addlinespace
+  V-10 & An induced failure in the analysis program is reported without terminating GENESYS. & NFR-2 \\
+  \addlinespace
+  V-11 & The same input translated twice produces identical output, compared byte for byte. & NFR-4 \\
+  \addlinespace
+  V-12 & \code{Pentateuch.Translator} and \code{Pentateuch.Absyn} build and their tests run on a machine with no GENESYS installation. & NFR-6 \\
+  \addlinespace
+  V-13 & Against a project whose schema renames a class, the tool connects, opens the project and addresses the renamed class correctly. & CM-1.1, CM-1.2, CM-2.1, CM-2.2 \\
+  \addlinespace
+  V-14 & The same entry point translated at two different call depths produces two different extents, each matching the depth given. & CA-3.1, CA-3.2 \\
+  \addlinespace
+  V-15 & Names on generated nodes are drawn from identifiers in the source rather than being placeholders. & CA-7 \\
+  \addlinespace
+  V-16 & The log of a completed translation names its inputs, its configuration and what it wrote. & NFR-7 \\
+  \addlinespace
+  V-17 & A solution with a deliberately missing project reference reports the symbols it could not resolve, rather than presenting a partial model as complete. & CM-4.1 \\
+  \addlinespace
+  V-18 & Every action node, decision node and control flow edge in a sample activity diagram appears in the generated state machine, with each decision's guard carried onto the transitions leaving it. & AS-1.1 to AS-1.4, AS-2.1 to AS-2.4 \\
+  \addlinespace
+  V-19 & An activity diagram containing a parallel construct is reported as having no state machine equivalent, naming the construct, rather than producing a state machine with its branches flattened into a sequence. & AS-3 \\
+  \bottomrule
+\end{longtable}
+
+\req{NFR-8} and its test V-1 are what to protect when scope must be cut. A tool
+that translates correctly but produces unreadable diagrams has failed the
+client's stated goal.
+
+\newpage
 \begin{appendices}
 
 \chapter{Glossary}
 \label{app:glossary}
 
 \begin{description}
-  \item[Activity Diagram] A diagram showing the control flow of a process as actions, decisions, forks, loops, and merges. In GENESYS, forks, loops, and merges are modeled with behavior constructs such as Parallel, Select, and Loop. \href{https://genesys-help.vitechcorp.com/genesys-help/behavior-constructs}{[GENESYS Help: Behavior Constructs]}
+  \item[Abstract syntax] The language-neutral representation a translation passes
+    through, held in \code{Pentateuch.Absyn}. It belongs to neither the source
+    language nor the model, so neither end depends on the other.
 
-  \item[Control Flow Graph] A graph of the possible execution paths through code, with nodes for blocks of code and edges for jumps between them.
+  \item[Activity Diagram] A diagram showing the control flow of a process as
+    actions, decisions, forks, loops, and merges. In GENESYS, forks, loops, and
+    merges are modeled with behavior constructs such as Parallel, Select, and
+    Loop. \href{https://genesys-help.vitechcorp.com/genesys-help/behavior-constructs}{[GENESYS Help: Behavior Constructs]}
 
-  \item[CSDL] The Comprehensive Systems Design Language, the GENESYS modeling language built from entities, relationships, and attributes that read as natural-language phrases. \href{https://genesys-help.vitechcorp.com/genesys-help/language-the-comprehensive-systems-design-language-csdl}{[GENESYS Help: CSDL]}
+  \item[Behavior construct] The GENESYS elements that carry sequencing within a
+    function's behaviour diagram: Function, Loop, Loop Exit, Iterate, Select,
+    Parallel, Replicate and Exit. Generation dispatches on these, so each maps to
+    a control flow structure in the generated source.
 
-  \item[Schema] The metadata of a GENESYS project: the classes, attributes, and relations that CSDL defines. Schema names can be aliased, for example showing ``Activity'' in place of ``Function,'' without affecting scripts or data interchange. \href{https://genesys-help.vitechcorp.com/genesys-help/schema-classes}{[GENESYS Help: Schema - Classes]}
+  \item[Branch coverage] Every branch in the control flow graph is represented by
+    a decision with one outgoing edge per alternative. The completeness criterion
+    used by \textbf{CA-4}, in contrast to path coverage.
 
-  \item[Script] A GENESYS utility program, used for simple queries and operations, stored at the repository level so it is available in every project in that repository. A project must be open to run one. \href{https://genesys-help.vitechcorp.com/genesys-help/scripts}{[GENESYS Help: Scripts]}
+  \item[Control Flow Graph] A graph of the possible execution paths through code,
+    with nodes for blocks of code and edges for jumps between them.
 
-  \item[State Diagram] A diagram showing the states of a system and the transitions between them, with their triggers and conditions.
+  \item[CSDL] The Comprehensive Systems Design Language, the GENESYS modeling
+    language built from entities, relationships, and attributes that read as
+    natural-language phrases. \href{https://genesys-help.vitechcorp.com/genesys-help/language-the-comprehensive-systems-design-language-csdl}{[GENESYS Help: CSDL]}
+
+  \item[Entity] A record in the GENESYS repository. Diagrams are views generated
+    from entities and their relationships rather than stored pictures, which is
+    the basis of \textbf{C-6}.
+
+  \item[Path coverage] Every distinct execution path is enumerated. The count
+    grows exponentially with the number of branches and is unbounded in the
+    presence of loops, which is why it is explicitly not a requirement.
+
+  \item[Roslyn] The .NET compiler platform, which exposes the compiler's syntax
+    trees, semantic model and control flow analysis as an API. Supports C\# and
+    Visual Basic.
+
+  \item[Schema] The metadata of a GENESYS project: the classes, attributes, and
+    relations that CSDL defines. Schema names can be aliased, for example showing
+    ``Activity'' in place of ``Function,'' without affecting scripts or data
+    interchange, which is why \textbf{CM-2} requires reading it at run time. \href{https://genesys-help.vitechcorp.com/genesys-help/schema-classes}{[GENESYS Help: Schema - Classes]}
+
+  \item[Script] A GENESYS utility program, used for simple queries and
+    operations, stored at the repository level so it is available in every
+    project in that repository. A project must be open to run one. \href{https://genesys-help.vitechcorp.com/genesys-help/scripts}{[GENESYS Help: Scripts]}
+
+  \item[Semantic model] Roslyn's resolved view of a solution, which maps a syntax
+    node to the symbol it actually references, including its containing type and
+    assembly. This is what lets a call become a relationship rather than a
+    string.
+
+  \item[State Diagram] A diagram showing the states of a system and the
+    transitions between them, with their triggers and conditions. In the GENESYS
+    schema a Transition is an entity class in its own right, reached from a State
+    through the \emph{entered by} relationship, rather than being an attribute of
+    the state.
+
+  \item[Unstructurable] A method whose control flow cannot be reduced to nested
+    constructs, typically because of early returns, breaks from nested loops, or
+    jumps. Reported rather than translated, under \textbf{CA-8}.
 \end{description}
 
 \chapter{Documentation}
@@ -138,10 +787,12 @@ Imported or exported code will be logically valid. Users will be running on Wind
 
 \begin{itemize}
   \item \href{https://www.zuken.com/us/resource/genesys-software-documentation/}{GENESYS software documentation}
+  \item \href{https://vitechcorp.com/support/documentation/genesys/2026/APIGettingStartedGuide.pdf}{GENESYS API Getting Started Guide}
   \item \href{https://genesys-help.vitechcorp.com/genesys-help/developing-genesys-add-ins}{Developing GENESYS add-ins}
   \item \href{https://genesys-help.vitechcorp.com/genesys-help/language-the-comprehensive-systems-design-language-csdl}{CSDL}
   \item \href{https://genesys-help.vitechcorp.com/genesys-help/behavior-constructs}{Behavior constructs}
   \item \href{https://genesys-help.vitechcorp.com/genesys-help/schema-classes}{Schema classes}
   \item \href{https://genesys-help.vitechcorp.com/genesys-help/scripts}{Scripts}
+  \item \href{https://learn.microsoft.com/en-us/dotnet/api/microsoft.codeanalysis.csharp}{Microsoft.CodeAnalysis.CSharp on Microsoft Learn}
 \end{itemize}
 \end{appendices}

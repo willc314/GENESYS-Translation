@@ -1,0 +1,105 @@
+\chapter{Links to Project Resources}
+\label{ch:resources}
+
+Everything the project produces is reachable from the table below. The notebook
+is on Marquette SharePoint and needs a university account; everything else is on
+GitHub.
+
+\begin{longtable}{L{0.22\textwidth}L{0.68\textwidth}}
+	\caption{Project resources}\label{tab:resources}\\
+	\toprule
+	\textbf{Resource} & \textbf{Location} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Resource} & \textbf{Location} \\
+	\midrule
+	\endhead
+
+	Repository &
+	\url{https://github.com/willc314/GENESYS-Translation}
+
+	Default branch \code{main}. The solution is under \code{Translation App},
+	the documents under \code{Documentation}. \\
+	\addlinespace
+
+	Project notebook &
+	\url{https://marq.sharepoint.com/:o:/t/GENESYS/IgDl7cqDsIdlT4NbnS9qdFFSAdnL1hBEOwiVNEkgY80wLK8?e=uvFX8m}\\
+	\addlinespace
+
+	Business plan &
+	There is no commercial model. The tool is to be released as open source, and
+	the repository above is the distribution.\\
+	\addlinespace
+
+	Project management &
+	\url{https://github.com/users/willc314/projects/1/views/1}
+
+	A GitHub Projects board, carrying the roadmap and the item backlog. It is
+	linked to the repository, so issues and pull requests appear on it directly.\\
+	\addlinespace
+
+	Backlog and history &
+	Pull requests and issues on the repository above. Each piece of work this
+	semester went in through a pull request, so the review history is the record of
+	how the design arrived at its current state. \\
+	\addlinespace
+
+	Test plan &
+	Appendix~\ref{ch:app-tests} of this document, which carries the verification
+	table from the system requirements with the current status of each item.
+
+	The verification criteria themselves are Section 3.3 of the system
+	requirements document. \\
+	\addlinespace
+
+	Test evidence &
+	GitHub Actions runs on the repository above, under the Actions tab. Each run
+	records the build of both framework independent projects and the result of the
+	test project.
+
+	The manual verification of the reading path against \code{SAMPLE: Fast Food} is
+	described in Section~\ref{sec:subsystem-tested}. \\
+	\addlinespace
+
+	Requirements &
+	Appendix~\ref{ch:app-req} indexes the identifiers. The statements are in the
+	system requirements document under \code{Documentation}. \\
+	\addlinespace
+
+	Designs and models &
+	Appendix~\ref{ch:app-models} indexes the diagram set. The editable sources are
+	the \code{.drawio} files under \code{diagrams-src} in the UML and architecture
+	document folders. \\
+	\bottomrule
+\end{longtable}
+
+\section{Open Source Release}
+\label{sec:resources-oss}
+
+The project has no commercial model and no intention of acquiring one. The tool
+is to be released as open source, and the repository is both the development
+location and the distribution.
+
+Two things make that straightforward. The tool is a client of GENESYS rather than
+a derivative of it, and the licensed vendor assemblies are referenced from each
+developer's own installation rather than committed, as
+Section~\ref{sec:components-projects} describes. The continuous integration
+workflow refuses any build in which a licensed assembly has been committed, so
+the property the release depends on is enforced rather than relied upon. A
+reader who obtains the source still needs their own licensed GENESYS
+installation to run the parts that touch it, which is \req{C-4}, but nothing
+licensed is redistributed.
+
+\paragraph{What is still missing.}
+No licence has been chosen, and no licence file is committed. Until one is, the
+work is under default copyright and no one outside we may legally use,
+copy or modify it, so the repository is not yet open source in any sense beyond
+intent. The repository's \code{README.md} is also empty.
+
+Choosing a licence is a decision for us and the project sponsor together,
+since the sponsor's interest in the result may bear on it. It is a small task
+once decided, and it is the one thing standing between the current state and the
+stated plan. It should be settled before the repository is made public rather
+than after, because relicensing contributed work later requires every
+contributor to agree.

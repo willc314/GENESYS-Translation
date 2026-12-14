@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{Activity Diagrams}
 \label{ch:activity}
 
@@ -7,9 +8,10 @@ The activity diagrams model the work performed during a translation, from the
 engineer's request through analysis to the point at which changes are written.
 
 Where Chapter~\ref{ch:state} shows the states the tool rests in, these diagrams
-show what happens between them. The two directions have their own diagrams
-because they differ in shape, though both are organised around the same idea: a
-queue of units to process, drained one at a time until empty.
+show what happens between them. Each of the four translation directions has its
+own diagram because each differs in shape, though the two that read a repository
+are organised around the same idea: a queue of units to process, drained one at a
+time until empty.
 
 \section{State Machine to Activity Diagram}
 \label{sec:sa-activity}
@@ -104,10 +106,98 @@ second traversal to discover what the first one missed.
 main loop is identical whichever way the option is set and only the final
 appending step differs.
 
+\section{Activity Diagram to State Machine}
+\label{sec:as-activity}
+
+This translation is the reverse of Section~\ref{sec:sa-activity} and likewise
+stays entirely within GENESYS. It reads an activity diagram from the repository
+and produces a state machine representing the same behaviour. It is not a
+mechanical inversion of the forward direction, because a state machine has no
+construct expressing simultaneity: \textbf{C-12} records this, and \req{AS-3}
+is what the diagram does about it.
+
+\umlfigure{activity-to-state}{Activity to State Machine activity diagram}{fig:as-activity}
+
+\subsection{Flow}
+
+\begin{longtable}{L{0.30\textwidth}L{0.62\textwidth}}
+	\caption{Activity to state nodes}\label{tab:as-nodes}\\
+	\toprule
+	\textbf{Node} & \textbf{Description} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Node} & \textbf{Description} \\
+	\midrule
+	\endhead
+
+	Connect to GENESYS & The same opening sequence as the other three
+	directions. \\
+	\addlinespace
+	Select Activity Diagram & The engineer chooses which diagram to convert. \\
+	\addlinespace
+	Read Nodes, Edges and Constructs & Collects the action nodes, the decision
+	nodes with the guard on each outgoing edge, the control flow edges, and the
+	behaviour constructs of \textbf{C-11} that carry sequencing. This is
+	\req{AS-1}. \\
+	\addlinespace
+	Equivalent in a State Machine? & A quality gate. Branches when a construct has
+	no state machine equivalent, which the parallel construct always does. \\
+	\addlinespace
+	Report Constructs Without Equivalent & Names the construct and the node
+	carrying it, then rejoins the main flow, so the rest of the diagram is still
+	translated. This is \req{AS-3}. \\
+	\addlinespace
+	Create State per Action Node & Produces one state for each action node, named
+	from that node, as \req{AS-2.1} requires. It precedes transition creation
+	because a transition cannot be attached to states that do not yet exist. \\
+	\addlinespace
+	Create Transition per Control Flow Edge & Produces a transition entity for
+	each edge and attaches it to the state it leaves and the state it enters,
+	as \req{AS-2.2} requires. \\
+	\addlinespace
+	Attach Guards from Decision Nodes & Carries the guard of each decision onto
+	the transitions leaving it, as \req{AS-2.3} requires. The decision node itself
+	has no counterpart in the result, since a state machine expresses choice
+	through guarded transitions rather than through a node. \\
+	\addlinespace
+	Collapse Loops to Return Transitions & Turns each loop construct into a
+	transition back to an earlier state rather than a repeated sequence of states,
+	as \req{AS-2.4} requires. \\
+	\addlinespace
+	Map to GENESYS Entities & Produces the entities and relationships
+	corresponding to the states and transitions derived above. \\
+	\addlinespace
+	Review and Write & The shared sequence described in
+	Section~\ref{sec:shared-tail}. \\
+	\bottomrule
+\end{longtable}
+
+\subsection{Design Decisions}
+
+\paragraph{States before transitions.}
+A transition in GENESYS is an entity attached at both ends rather than a field on
+a state, so both of its states must exist before it can be created. The order of
+the two creation nodes follows from the schema rather than from preference, and
+Section~\ref{sec:genesys-schema} records the property it follows from.
+
+\paragraph{The parallel gate reports rather than flattens.}
+A parallel construct could be serialised into some arbitrary order of states, and
+the result would be a valid state machine that misrepresents the behaviour. Since
+the output is read as a specification of the system, under \req{NFR-8}, a
+reported gap is better than a plausible and wrong diagram. This matches the two
+gates in Section~\ref{sec:import-activity}, which also record and continue.
+
+\paragraph{Decision nodes disappear.}
+The forward direction creates a decision node for each guarded transition. The
+reverse discards it, because a state machine carries the condition on the
+transition itself. This asymmetry is why the two directions are specified
+separately rather than as one reversible mapping.
+
 \section{Import Model from Code}
 \label{sec:import-activity}
 
-This direction reads source code and produces a GENESYS model. Work is organised
+This direction reads source code and produces a GENESYS activity diagram. Work is organised
 as a queue of methods, seeded with the entry point the engineer selects and
 extended as the walk discovers calls.
 
@@ -164,10 +254,11 @@ extended as the walk discovers calls.
 	each branch and loop. \\
 	\addlinespace
 	Apply Abstraction Rules & Discards constructs below the significance
-	threshold, which is what keeps the resulting diagram readable. \\
+	threshold, which is what keeps the resulting diagram readable and is where
+	\req{NFR-8} is enforced on this path. \\
 	\addlinespace
-	Derive State Names from Code & Produces a name for each state from the
-	identifiers and structure of the code it came from, as \req{CS-6} requires. It
+	Derive Node Names from Code & Produces a name for each node from the
+	identifiers and structure of the code it came from, as \req{CA-7} requires. It
 	precedes entity creation because an entity cannot be created without its
 	name. \\
 	\addlinespace
@@ -179,7 +270,7 @@ extended as the walk discovers calls.
 	the queue. \\
 	\addlinespace
 	Report Unused Variables, Methods and Classes & Reports code the walk never
-	reached, as \req{CS-5} requires. It sits after the queue drains because what is
+	reached, as \req{CA-6} requires. It sits after the queue drains because what is
 	unused can only be known once everything reachable has been processed. \\
 	\addlinespace
 	Reconcile Renames and Moves & Matches code symbols to the model entities they
@@ -197,7 +288,7 @@ extended as the walk discovers calls.
 Following calls through a queue with an explicit depth limit keeps the traversal
 finite, handles recursive and mutually recursive calls without special cases,
 and means a method called from several places is processed once. That last
-property is what satisfies \req{CS-4}, since recursion yields one queue item
+property is what satisfies \req{CA-5}, since recursion yields one queue item
 rather than an expansion per occurrence.
 
 \paragraph{Both quality gates continue rather than abort.}
@@ -293,7 +384,7 @@ ordering the design does not require.
 
 \paragraph{Abstraction after the walk serves branch coverage.}
 Applying the rules to a completed graph rather than during traversal is what
-allows \req{CS-3} to be checked, since every branch is present before anything
+allows \req{CA-4} to be checked, since every branch is present before anything
 is discarded.
 
 \section{Shared Review and Write Sequence}

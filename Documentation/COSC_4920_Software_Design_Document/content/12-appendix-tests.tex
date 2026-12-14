@@ -1,0 +1,79 @@
+\chapter{Test Plan}
+\label{ch:app-tests}
+
+\section{What Runs Automatically}
+
+A GitHub Actions workflow runs on every push and pull request. It does three
+things.
+
+\begin{enumerate}[nosep]
+	\item Builds \code{Pentateuch.Absyn} and \code{Pentateuch.Translator}, the two
+	      projects that do not reference the GENESYS assemblies. This is the check
+	      that \req{NFR-6} still holds.
+	\item Runs the test project, and fails the build if any test fails.
+	\item Refuses the build if a licensed GENESYS assembly has been committed to
+	      the repository.
+\end{enumerate}
+
+The tests cover the shared representation, which is the part with no GENESYS
+dependency. They exercise the behaviour vocabulary and the traversal interface,
+each of the assembly rules together with the diagnostic it produces when
+violated, the preservation of reported order required by \req{NFR-4}, the
+printer's rendering and indentation, and the round trip through the serialiser.
+
+\section{What Cannot Run Automatically}
+
+\code{Pentateuch.Genesys} and \code{GenesysSchemaCheck} are outside the automated
+build, because a runner has no GENESYS installation and no licence. This is a
+structural limit rather than a gap that more tests would close.
+
+Their evidence is manual. Two runs have been performed and both are described
+elsewhere in this document.
+
+\begin{itemize}[nosep]
+	\item The reading path run on the \code{SAMPLE: Fast Food} project, which
+	      placed every item the traversal reported into the vocabulary with no
+	      diagnostics, through a structure seven levels deep, and matched the
+	      vendor's own sample output exactly. Section~\ref{sec:subsystem-tested}
+	      gives the detail.
+	\item The schema check run on a project with a renamed and an aliased class,
+	      which established that classes resolve by definition where they do not
+	      resolve by name. Section~\ref{sec:status-lessons} gives the result.
+\end{itemize}
+
+\section{What the Current Evidence Supports}
+
+Two of the verification criteria in the requirements specification are met by the
+above.
+
+\begin{itemize}[nosep]
+	\item \req{V-12}, that the two framework independent projects build and their
+	      tests run with no GENESYS installation, is satisfied and is re-verified on
+	      every push.
+	\item \req{V-13}, that the tool addresses a renamed class correctly, is partly
+	      established. The mechanism has been measured, but no complete translation
+	      has been run on such a project.
+\end{itemize}
+
+The remaining criteria describe translations, and no translation runs
+end to end yet, so none of them can be exercised. The full verification plan,
+\req{V-1} to \req{V-19}, is Section 3.3 of the System Requirements
+Specification, and Section~\ref{sec:status-next} describes which of those the
+next increment brings into reach.
+
+\section{Fixtures Still Needed}
+
+Three fixtures do not yet exist, and building them is work in its own right
+rather than a side effect of writing code.
+
+\begin{itemize}[nosep]
+	\item A solution containing every construct the next increment has to reduce,
+	      and one containing each case it cannot.
+	\item A solution with a deliberately missing project reference, for the
+	      criterion covering unresolved symbols.
+	\item A GENESYS project with an aliased or renamed class, for the complete form
+	      of \req{V-13}.
+\end{itemize}
+
+The first two are ordinary C\# source, so unlike the third they can be committed
+to the repository and used by the automated build.

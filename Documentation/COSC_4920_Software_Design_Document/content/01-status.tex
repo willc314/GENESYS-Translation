@@ -1,0 +1,340 @@
+\chapter{Project Status}
+\label{ch:status}
+
+\section{What Is Built}
+\label{sec:status-built}
+
+Three programs and one shared library exist and run. The shared library is
+complete as a representation layer, the GENESYS facing program reads a real
+model through it, and the code facing program is still an exercise.
+
+\begin{longtable}{L{0.26\textwidth}L{0.50\textwidth}L{0.14\textwidth}}
+	\caption{Implementation status by project}\label{tab:status-projects}\\
+	\toprule
+	\textbf{Project} & \textbf{State} & \textbf{Lines} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Project} & \textbf{State} & \textbf{Lines} \\
+	\midrule
+	\endhead
+
+	\code{Pentateuch.Absyn} & Complete as a representation layer. The behaviour
+	vocabulary, the traversal interface, the model types, the diagnostic record,
+	the structure assembler, the printer and the serialiser are all in place and
+	covered by the test project. & 1\,643 \\
+	\addlinespace
+	\code{Pentateuch.Genesys} & Connects to a repository, authenticates, opens a
+	named project, locates an entity, traverses its structure and builds the
+	result into the shared vocabulary. Reads only. Writing is not implemented. & 336 \\
+	\addlinespace
+	\code{GenesysSchemaCheck} & Complete for its purpose. Reads a project schema at
+	run time and reports how each class of interest resolves. Reads only. & 236 \\
+	\addlinespace
+	\code{Pentateuch.Translator} & An exercise. Reads type names from a JSON file
+	and emits an empty class for each through Roslyn. None of the analysis
+	described in Chapter~\ref{ch:components} is implemented. & 46 \\
+	\bottomrule
+\end{longtable}
+
+Two results count as achieved even though neither is code.
+
+\paragraph{A real model is demonstrated to read correctly.} Run on the \code{SAMPLE: Fast Food}
+sample project supplied with GENESYS, the reading path traversed the structure of
+\code{Operate FF Restaurant} and placed every item the traversal reported into
+the shared vocabulary, producing no diagnostics, across a structure seven levels
+deep. The content and the ordering matched the output of the vendor's own sample
+exactly. This is the end to end evidence for the subsystem documented in
+Chapter~\ref{ch:subsystem}.
+
+\paragraph{The schema is accessible at run time.} \code{GenesysSchemaCheck}
+established that classes can be resolved from the schema the project actually
+defines, which is what \req{CM-2} requires and what \req{C-7} warned would be
+necessary. 
+
+\section{What Is Not Built}
+\label{sec:status-left}
+
+Stated by requirement group, so that the gap is measurable rather than
+impressionistic.
+
+\begin{longtable}{L{0.13\textwidth}L{0.63\textwidth}L{0.14\textwidth}}
+	\caption{Requirement groups and how far each is implemented}\label{tab:status-reqs}\\
+	\toprule
+	\textbf{Group} & \textbf{Covers} & \textbf{Status} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Group} & \textbf{Covers} & \textbf{Status} \\
+	\midrule
+	\endhead
+
+	\req{CM-1} & Establishing access to a GENESYS project & Implemented \\
+	\addlinespace
+	\req{CM-2} & Working from the schema the project defines & Implemented \\
+	\addlinespace
+	\req{CM-3} & Consent before any change is written & Not started \\
+	\addlinespace
+	\req{CM-4} & Reporting what could not be translated & Implemented for the
+	reading path \\
+	\addlinespace
+	\req{CM-5} & Entities and relationships only, no layout & Holds by
+	construction \\
+	\addlinespace
+	\req{SA-1} to \req{SA-3} & State machine to activity diagram & Not started \\
+	\addlinespace
+	\req{AS-1} to \req{AS-3} & Activity diagram to state machine & Not started \\
+	\addlinespace
+	\req{AC-1} to \req{AC-4} & Activity diagram to code & Not started \\
+	\addlinespace
+	\req{CA-1} & Extracting a control flow graph from code & Not started \\
+	\addlinespace
+	\req{CA-2} & Creating an activity diagram from control flow & Representation
+	in place, production not started \\
+	\addlinespace
+	\req{CA-3} to \req{CA-8} & Extent, recursion, naming, reporting & Not started \\
+	\addlinespace
+	\req{NFR-4} & Deterministic output and ordering & Implemented in the
+	representation \\
+	\addlinespace
+	\req{NFR-6} & Building and testing without GENESYS & Implemented and enforced
+	in CI \\
+	\addlinespace
+	\req{NFR-7} & A log sufficient to explain an outcome & Not started \\
+	\addlinespace
+	\bottomrule
+\end{longtable}
+
+Half of the system that holds behaviour in a
+neutral form, and the half that gets behaviour out of GENESYS, are working. The
+half that puts behaviour back into GENESYS, and everything on the code analysis
+side, is not. Nothing has been written for the state machine pair at all.
+
+Three pieces of work stand between the current state and the complete project.
+
+\begin{enumerate}[nosep]
+	\item \textbf{The process boundary.} \code{Pentateuch.Genesys} and
+	      \code{Pentateuch.Translator} run as separate processes for the reasons
+	      given in Section~\ref{sec:overview-processes}, so a model has to cross
+	      between them. The serialiser specified in Section~\ref{sec:io-model} is
+	      the format for that crossing, and it is written and tested, but nothing
+	      yet invokes it across the boundary. This is risk \req{R-2}.
+	\item \textbf{Writing into GENESYS.} Every translation that ends in the model
+	      needs this, and none of it is proven. It carries \req{CM-3} and
+	      \req{NFR-3} with it, since a write that cannot be reviewed or cannot be
+	      abandoned cleanly is not acceptable.
+	\item \textbf{Control flow extraction.} The code side needs a control flow
+	      graph and then a reduction of that graph into the nested constructs of
+	      \req{C-11}. The vocabulary those constructs must land in already exists,
+	      which is the point of having built it first.
+\end{enumerate}
+
+\section{The Next Step}
+\label{sec:status-next}
+
+The code to activity diagram direction is the next planned step. 
+
+\subsection{Why This Direction}
+
+It carries eight numbered requirements, \req{CA-1} to \req{CA-8}, and seven
+verification criteria already written for them, where the direction from a
+model to code has four requirements sharing a single test.
+
+It is also the only direction in which the governing criterion is reachable.
+\req{NFR-8}, that a diagram the tool generates is understandable by an engineer
+who has not read the code it came from, is a statement about generated diagrams.
+The direction from a model to code produces code, so neither \req{NFR-8} nor its
+test \req{V-1} can be exercised there. This is the direction in which the
+criterion the client actually stated becomes testable, and the only one in which
+the filtering step has any work to do.
+
+Most of its verification can also run in continuous integration, because its test
+fixtures are ordinary C\# source files rather than GENESYS models. Only the final
+write needs a licensed installation.
+
+\paragraph{What the choice costs.} This direction ends by creating entities in
+GENESYS, so it depends on \req{A-1}, the assumption that the Client API permits
+creating and updating entities rather than only reading them. That assumption is
+unproven and is tracked as risk \req{R-1}. The direction from a model to code
+would not have depended on it. Proving it is therefore the first strand of work
+rather than the last.
+
+\subsection{What Has to Exist First}
+\label{sec:status-next-prereq}
+
+Three things do not exist, and none of them is in the extraction code.
+
+\begin{description}[style=nextline,nosep]
+	\item[The write path into GENESYS.] Conversion runs in one direction only, from
+	entities into the abstract syntax. This needs the reverse, and the repository
+	side needs to apply a change set rather than only read. Both carry
+	\req{CM-3} and \req{NFR-3} with them, and the design is the \pattern{Command}
+	change set of Section~\ref{sec:patterns-command}.
+	\item[The process boundary.] This is the first translation that genuinely
+	crosses it, since extraction runs on .NET 10 and the write on .NET Framework
+	4.8. The serialiser is written and tested and its format is specified in
+	Section~\ref{sec:io-model}, but nothing has yet invoked it across the boundary.
+	This is risk \req{R-2}.
+	\item[The filtering step.] \req{NFR-8} is enforced here and nowhere
+	else, and no code exists for it. Its rules should be tuned against \req{V-1},
+	which is three readers describing what a generated diagram does, rather than
+	guessed at in advance.
+\end{description}
+
+Nothing in the existing reading path is required. The vocabulary this direction
+produces, the assembler that validates it and the diagnostics it reports through
+are all built and tested, which is the point of having built them first.
+
+\subsection{The Problem at the Centre of It}
+\label{sec:status-next-structuring}
+
+Roslyn yields a control flow graph, which is basic blocks joined by conditional
+edges. The abstract syntax is a tree of nested constructs. A graph is not a tree,
+and not every graph can be made into one. Turning the first into the second is
+the step the architecture document calls structuring, and it is where \req{CA-8}
+lives.
+
+Structuring works by repeatedly matching a pattern in the graph and replacing it
+with a single node carrying the corresponding construct. A method is reducible
+when this terminates with one node and unstructurable when it reaches a graph no
+pattern matches. The ordinary constructs map cleanly: a conditional becomes a
+\code{Select} with one branch per arm, a loop becomes a \code{Loop}, a
+\code{foreach} becomes an \code{Iterate} over its collection, and a call becomes
+a \code{Function}.
+
+What does not reduce is the interesting part, and it is already anticipated. A
+return from inside a loop leaves the loop and the method at once, so it belongs
+to two constructs; this is the case \req{V-7} tests by name. A jump crossing more
+than one nesting level, a loop with two entries, and exception flow all fail for
+related reasons. Each has a diagnostic code waiting for it in
+\code{Pentateuch.Absyn}, listed in Table~\ref{tab:diag-codes}, since that
+vocabulary was written for \req{CA-8} and becomes live in this direction.
+
+A method that does not reduce should be reported and omitted while the
+translation carries on, rather than abandoning the run. One \code{goto} in one
+method should not cost an entire translation, and this matches the treatment the
+import flow already gives its quality gates.
+
+\subsection{Division of Work}
+\label{sec:status-next-work}
+
+Three strands, following the structure of \code{WORK-BREAKDOWN.md}, with one
+dependency between them so that three people are not blocked on each other.
+
+\begin{longtable}{L{0.10\textwidth}L{0.44\textwidth}L{0.38\textwidth}}
+	\caption{Work strands for the next increment}\label{tab:next-division}\\
+	\toprule
+	\textbf{Strand} & \textbf{Contains} & \textbf{Depends on} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Strand} & \textbf{Contains} & \textbf{Depends on} \\
+	\midrule
+	\endhead
+
+	A & The write path. Creating entities and relationships from abstract syntax,
+	the change set, and the review step. & Nothing. First in priority, because
+	\req{A-1} is unproven and the other two assume it holds. \\
+	\addlinespace
+	B & Extraction. Loading a solution, resolving symbols, building control flow
+	graphs, and the bounded queue that bounds depth and collapses recursion. &
+	Nothing. Roslyn is already referenced. \\
+	\addlinespace
+	C & Structuring. The reduction above, the unstructurable cases, and deriving
+	node names from the code under \req{CA-7}. & Strand B for real graphs, but can
+	begin from hand built ones. \\
+	\bottomrule
+\end{longtable}
+
+Strand A is first in priority rather than in sequence. It is independent of the
+other two, so it can run alongside them, but if \req{A-1} turns out to be false
+the fallback is the interchange file route of \req{R-1}, and that is better
+discovered in week one than in week ten.
+
+The full specification of this increment, including the complete reduction table,
+the unstructurable cases with their diagnostic codes, the proposed name
+derivation and the proposed split of \req{V-5}, is kept as a separate working
+note rather than in this document, since it specifies work rather than describing
+the design as built.
+
+\section{Lessons Learned}
+\label{sec:status-lessons}
+
+\paragraph{Reaching GENESYS at all was the largest single issue.} Establishing a
+working connection took substantially longer than writing the code that uses it,
+and every failure was in the environment instead of the program. The error
+messages actively mislead, pointing at authentication when the cause is
+licensing and at the model when the cause is the service. What worked was running
+the vendor's own sample unmodified first and then changing one thing at a time.
+The specifics are in the setup notes kept with the GENESYS project.
+
+\paragraph{Vendor documentation is evidence, not fact.} The schema check was
+written to confirm something we believed we already knew, and found the
+opposite. Lookup of an entity class by name resolves on the name the project
+displays rather than the name the base schema defines, so aliasing or renaming a
+class breaks lookup by name while leaving lookup by definition intact. Of the
+five classes the tool depends on, all five resolved by definition and only three
+by name. Vitech's own documentation on renaming a class states that this does
+not happen (see Appendix~\ref{ch:app-references}). Any
+assumption about the API now gets a small check written and run on a live project
+before it is built on, and \req{CM-2.2} exists because of this result.
+
+\paragraph{The surface was wider than the specification implied.} \req{C-11}
+names eight behaviour constructs. The traversal interface the vendor API actually
+exposes has twelve methods, because branches are reported as items in their own
+right and there are four kinds of them. Branches are where a construct's children
+actually hang, so they make up a substantial share of any real structure. Had the
+vocabulary been built from the requirement text alone it would have had no place
+to put them. This was found by reading the vendor's sample code
+rather than its manual.
+
+\paragraph{Keeping the vendor out of the middle.} The
+representation layer references no GENESYS type, which is why it targets a
+portable framework and why its tests run on a machine and a CI runner with no
+GENESYS installation. That decision, recorded as \req{NFR-6}, is the reason the
+majority of the code written this semester could be tested at all.
+
+\section{Roadblocks}
+\label{sec:status-roadblocks}
+
+\begin{itemize}
+	\item \textbf{The GENESYS facing code cannot be tested automatically.} A CI
+	      runner has no GENESYS installation and no licence, so
+	      \code{Pentateuch.Genesys} and \code{GenesysSchemaCheck} are excluded from
+	      the build described in Section~\ref{sec:status-testing}. Their correctness
+	      rests on manual runs. This is a structural limit rather than a gap that
+	      can be closed by writing more tests.
+	\item \textbf{Development runs on GENESYS University Edition.} The element and
+	      entity ceilings, the single open project and the watermarking recorded in
+	      \req{C-5} all apply. No model large enough to stress the tool has been
+	      translated.
+	\item \textbf{The write path is unproven.} \req{A-1}, that the Client API
+	      permits creating and updating entities rather than only reading them, is
+	      an assumption and not a confirmed fact. It is tracked as risk \req{R-1},
+	      whose fallback is the interchange file route, and the \pattern{Adapter}
+	      boundary of Section~\ref{sec:patterns-adapter} is what would keep that
+	      fallback to one component. Three of the four translations end by creating
+	      entities in the model, so until one write succeeds and can be abandoned the risk stays open. 
+        The increment described in
+	      Section~\ref{sec:status-next} was chosen partly because it does not depend
+	      on this.
+	\item \textbf{The repository's document folder has drifted.} The system
+	      requirements and UML design document committed to \code{Documentation} are
+	      earlier revisions than the current ones, which are held outside the
+	      repository. The current revisions should be committed and the external
+	      copies retired.
+\end{itemize}
+
+\section{Build and Test Automation}
+\label{sec:status-testing}
+
+A GitHub Actions workflow runs on every push and pull request. It builds
+\code{Pentateuch.Absyn} and \code{Pentateuch.Translator}, the two projects that
+do not reference the GENESYS assemblies, which is the check that \req{NFR-6}
+still holds. It then runs the test project and fails the build if any test fails,
+and it refuses the build if a licensed GENESYS assembly has been committed to the
+repository.
+
+The tests themselves cover the representation layer, which is the part with no
+GENESYS dependency. Appendix~\ref{ch:app-tests} gives the verification plan from
+the system requirements with the current status of each item against it.

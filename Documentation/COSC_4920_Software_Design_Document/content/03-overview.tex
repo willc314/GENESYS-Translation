@@ -1,0 +1,124 @@
+\chapter{Design Overview}
+\label{ch:overview}
+
+\section{The System in Brief}
+\label{sec:overview-pitch}
+
+The GENESYS Translation Tool moves behavioural design between a GENESYS
+repository and a source code repository, in both directions, and leaves the two
+reconcilable afterwards. The activity diagram is the pivot, and translation is
+specified as two reversible pairs that meet there: activity diagram to and from
+state diagram, both ends inside GENESYS, and activity diagram to and from code.
+
+The governing criterion, taken from the client, is that an engineer should be
+able to read a generated diagram and understand the system's behaviour without
+reading its code. It is stated as \req{NFR-8}. Where it conflicts with structural
+fidelity to the source, readability takes priority. That criterion shapes the
+architecture directly, because it is the reason a filtering step exists
+at all.
+
+\section{The Canonical Form}
+\label{sec:overview-canonical}
+
+\umlfigure{canonical-model}{The abstract syntax as the canonical form between the
+	two outer representations}{fig:canonical}
+
+Figure~\ref{fig:canonical} shows why the middle of the pipeline is a
+representation in its own right rather than an incidental data structure.
+
+A translation is a chain of three representations, each of which knows how to
+translate to the next and exposes a \code{translate()} operation. The source
+representation is Roslyn's view of the program; the model representation is the
+Client API's view of the repository; the abstract syntax sits between them and
+belongs to neither.
+
+This reduces how many translators are needed. If each format translated directly
+to every other, supporting $N$ formats would need on the order of $2N$
+translators. Routing everything through one canonical form makes it $N$.
+Concretely, Visual Basic becomes a second translation into the same abstract
+syntax rather than a change to anything downstream, which is the reason
+\req{AC-1} can name two target languages without doubling the work. Excluding C
+from scope keeps both supported languages on one compiler platform, so the two
+spokes share a front end as well.
+
+\section{Why the Pivot Is the Activity Diagram}
+\label{sec:overview-pivot}
+
+A control flow graph extracted from source is a set of basic blocks joined by
+conditional edges, which is what an activity diagram already is, so extraction
+maps onto it without inventing structure the source does not contain. The
+behaviour constructs that carry sequencing in GENESYS, listed in \req{C-11}, are
+activity constructs for the same reason. The distance from an activity diagram to
+a block of code is therefore shorter than the distance from a state machine to
+one.
+
+Two asymmetries follow, and both are recorded as constraints rather than treated
+as defects.
+
+\req{C-12} records that a state machine has no construct expressing simultaneity,
+so the parallel construct of \req{C-11} has no state machine equivalent. The
+activity to state direction is therefore lossy wherever parallelism is present,
+which is why \req{AS-3} requires it to be reported rather than flattened. This is
+why the two directions of each pair are specified separately rather than as one
+translation and its inverse.
+
+\req{C-10} records that the abstraction is lossy by design, so a code, diagram,
+code cycle is not an identity transformation. A model does not carry the body of a
+method, so code generated from a model has prototypes rather than
+implementations, and a model recovered from code describes control flow rather
+than computation. A round trip was never intended to reproduce the original
+source.
+
+\section{Three Processes, and Why}
+\label{sec:overview-processes}
+
+The project boundaries were not chosen for tidiness. Two constraints fixed them.
+
+\req{C-1} is the first. The GENESYS Client API assemblies target .NET Framework
+4.8, and code calling them must target the same framework. The Roslyn work wants
+a current runtime. No single project can do both, so the split across runtimes is
+imposed rather than preferred, and the subsystems that touch each vendor API are
+grouped by which runtime that API demands.
+
+\req{C-3} is the second. GENESYS loads its own copy of Roslyn in order to compile
+the scripts it supports, and two versions of the same assembly cannot coexist in
+one process. The analysis therefore cannot run inside GENESYS even if the
+framework problem were solved. Taken together with \req{NFR-2}, a failure in the
+tool must not terminate GENESYS, the two processes are settled. \req{C-3} is also
+what constrains the stretch requirement \req{FS-1}, which would have driven the
+tool from inside the GENESYS interface.
+
+\code{Pentateuch.Absyn} targets .NET Standard 2.0 because that is the only target
+both of the other runtimes can reference. Its existence is a consequence of the
+same constraint that created the split.
+
+The arrangement has a second benefit. Two of the three projects reference no
+vendor assembly, so they build and run on a machine with no GENESYS installation
+and no licence activation. That is \req{NFR-6}, verified by test \req{V-12}, and
+it is what keeps the limited number of licence activations from becoming a limit
+on how many people can work.
+
+\umlfigure{layering}{Layering holds inside a process and does not hold across the
+	process boundary}{fig:layering}
+
+\section{What the Tool Deliberately Does Not Do}
+\label{sec:overview-nondoing}
+
+Three exclusions shape the design as much as the requirements do.
+
+\begin{description}[style=nextline,nosep]
+	\item[It does not draw diagrams.] Diagrams in GENESYS are views generated from
+	the repository rather than stored pictures (\req{C-6}). The tool creates
+	entities and relationships and lets GENESYS render them, so there is no layout
+	engine and no coordinate anywhere in the design (\req{CM-5}).
+	\item[It does not enumerate execution paths.] The number of paths through a
+	program grows exponentially with branching and is unbounded with loops
+	(\req{C-8}). Completeness is therefore defined as branch coverage of the
+	control flow graph, never path coverage, and \req{CA-4} is written against that
+	definition.
+	\item[It does not guess.] Where a construct cannot be translated, the
+	requirement is to name it and the element responsible rather than to produce
+	something plausible (\req{CM-4}, \req{AS-3}, \req{CA-8}). The diagnostic record
+	described in Section~\ref{sec:io-diagnostics} exists for this, and it is the
+	one part of the error handling design that is fully implemented.
+\end{description}

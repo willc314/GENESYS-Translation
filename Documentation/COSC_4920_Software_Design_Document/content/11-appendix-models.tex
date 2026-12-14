@@ -1,0 +1,419 @@
+\chapter{Models and Designs}
+\label{ch:app-models}
+
+\section{Purpose}
+
+This appendix demonstrates that the design follows from the requirements rather
+than from implementation convenience. Each requirement from the System
+Requirements Specification is listed with the diagram or diagrams that realise
+it, and those not realised in a diagram are identified with the reason.
+
+Identifiers and groupings are those of the requirements specification, and the
+text of each requirement is reproduced from it verbatim. Section numbers are
+deliberately not quoted, so that renumbering there cannot invalidate this table.
+
+The matrix traces at the level of the numbered requirement, because its children
+are realised in the same figure as their parent and listing them separately would
+repeat the same reference. Where a sub-requirement is realised by a particular
+element of a diagram, Section~\ref{sec:how-realised} names it.
+
+Three diagrams referenced below are not reproduced in this document, for the
+reason given in Section~\ref{sec:app-not-reproduced}. Rows that depend on them
+cite the UML design document instead of a figure number here.
+
+\section{Traceability Matrix}
+
+\begin{longtable}{L{0.07\textwidth}L{0.52\textwidth}L{0.33\textwidth}}
+	\caption{Requirements to diagrams}\label{tab:traceability}\\
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Realised in} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Requirement} & \textbf{Realised in} \\
+	\midrule
+	\endhead
+
+	\multicolumn{3}{l}{\textit{Common to All Translations}} \\
+	\addlinespace
+	\req{CM-1} & The tool shall establish access to a GENESYS project.
+	& Figures~\ref{fig:state-to-activity}, \ref{fig:sequence}; UML design
+	document \\
+	\addlinespace
+	\req{CM-2} & The tool shall work from the schema the project actually defines.
+	& Figure~\ref{fig:class}, Section~\ref{sec:components-schema} \\
+	\addlinespace
+	\req{CM-3} & The tool shall obtain the user's consent before changing anything.
+	& Figures~\ref{fig:state}, \ref{fig:state-to-activity}; UML design document \\
+	\addlinespace
+	\req{CM-4} & The tool shall report what it could not translate rather than
+	omitting it silently.
+	& Figure~\ref{fig:state-to-activity}, Section~\ref{sec:io-diagnostics}; UML
+	design document \\
+	\addlinespace
+	\req{CM-5} & The tool shall create entities and relationships only, and shall
+	not attempt to produce diagram layout or formatting.
+	& Figures~\ref{fig:block}, \ref{fig:repository} \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{State Diagram to Activity Diagram}} \\
+	\addlinespace
+	\req{SA-1} & The tool shall read a state machine from GENESYS in full.
+	& Figure~\ref{fig:state-to-activity} \\
+	\addlinespace
+	\req{SA-2} & The tool shall create an activity diagram representing that
+	behaviour.
+	& Figures~\ref{fig:state-to-activity}, \ref{fig:class} \\
+	\addlinespace
+	\req{SA-3} & The tool shall offer an option to show all possible states and
+	transitions in activity diagram outputs, including those the traversal did not
+	reach.
+	& Figure~\ref{fig:state-to-activity} \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Activity Diagram to State Diagram}} \\
+	\addlinespace
+	\req{AS-1} & The tool shall read an activity diagram from GENESYS in full.
+	& UML design document \\
+	\addlinespace
+	\req{AS-2} & The tool shall create a state machine representing that
+	behaviour.
+	& Figure~\ref{fig:class}; UML design document \\
+	\addlinespace
+	\req{AS-3} & Where an activity construct has no state machine equivalent, the
+	tool shall report the construct and the node responsible rather than produce a
+	state machine that misrepresents it. The parallel construct of \req{C-12} is the
+	case this addresses.
+	& Section~\ref{sec:io-diagnostics}; UML design document \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Activity Diagram to Code}} \\
+	\addlinespace
+	\req{AC-1} & The tool shall read an activity diagram and generate C\# or
+	Visual Basic code implementing its control flow.
+	& Figure~\ref{fig:class}, Section~\ref{sec:patterns-strategy}; UML design
+	document \\
+	\addlinespace
+	\req{AC-2} & Each activity node shall become a class carrying its prototypes.
+	& Figure~\ref{fig:class}; UML design document \\
+	\addlinespace
+	\req{AC-3} & Forks, loops and merges shall become the corresponding constructs
+	of the target language.
+	& UML design document \\
+	\addlinespace
+	\req{AC-4} & Generated code shall compile.
+	& UML design document \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Code to Activity Diagram}} \\
+	\addlinespace
+	\req{CA-1} & The tool shall extract a control flow graph from a code
+	repository.
+	& Figures~\ref{fig:block}, \ref{fig:class}, \ref{fig:pipeline}; UML design
+	document \\
+	\addlinespace
+	\req{CA-2} & The tool shall create an activity diagram representing that
+	control flow.
+	& Figure~\ref{fig:class}, Section~\ref{sec:status-next-structuring}; UML design document \\
+	\addlinespace
+	\req{CA-3} & The user shall control where translation starts and how far it
+	goes.
+	& Section~\ref{sec:status-next-structuring}; UML design document \\
+	\addlinespace
+	\req{CA-4} & Output shall cover every branch of the extracted control flow
+	graph when initial conditions are properly defined. Completeness is branch
+	coverage as defined in \req{C-8}, not path coverage.
+	& Sections~\ref{sec:overview-nondoing} and~\ref{sec:status-next-prereq}; UML
+	design document \\
+	\addlinespace
+	\req{CA-5} & A recursive or mutually recursive call shall become a single item,
+	not an expansion per level.
+	& Section~\ref{sec:status-next-structuring}; UML design document \\
+	\addlinespace
+	\req{CA-6} & Unused variables, methods and classes shall be reported to the
+	user.
+	& Section~\ref{sec:io-diagnostics}; UML design document \\
+	\addlinespace
+	\req{CA-7} & The tool shall derive a name for each generated node from
+	information in the code.
+	& Section~\ref{sec:status-next-structuring}; UML design document \\
+	\addlinespace
+	\req{CA-8} & Where a method's control flow cannot be reduced to nested
+	constructs, the tool shall report the method and the construct responsible
+	rather than produce an incorrect diagram.
+	& Section~\ref{sec:status-next-structuring}; UML design document \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Stretch Functional Requirements}} \\
+	\addlinespace
+	\req{FS-1} & All functionality shall be accessible from the GENESYS interface
+	via GENESYS scripting, with the application running as a background service the
+	script starts and controls. Constrained by \req{C-3}.
+	& Figures~\ref{fig:block}, \ref{fig:state}, \ref{fig:sequence} \\
+	\addlinespace
+	\req{FS-2} & A status window shall follow each translation.
+	& Figure~\ref{fig:state} \\
+	\addlinespace
+	\req{FS-3} & Renames and file moves shall be reconciled rather than treated as
+	a deletion followed by a creation.
+	& UML design document, stretch \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Non-Functional, minimum viable product}} \\
+	\addlinespace
+	\req{NFR-1} & The tool shall be operable by an engineer without reference to
+	its source code.
+	& Figure~\ref{fig:state}, Chapter~\ref{ch:io} \\
+	\addlinespace
+	\req{NFR-2} & A failure in the tool shall not terminate GENESYS.
+	& Figure~\ref{fig:block}, Table~\ref{tab:projects} \\
+	\addlinespace
+	\req{NFR-3} & A cancelled or failed operation shall leave no changes partially
+	written, in either the model or the repository.
+	& Figure~\ref{fig:state}, Section~\ref{sec:patterns-command} \\
+	\addlinespace
+	\req{NFR-4} & The same inputs and configuration shall always produce the same
+	output, including the ordering of generated elements.
+	& Not visible in any diagram \\
+	\addlinespace
+	\req{NFR-5} & The tool shall run on Windows only, matching GENESYS.
+	& Not a diagram concern \\
+	\addlinespace
+	\req{NFR-6} & The projects that do not reference the GENESYS assemblies shall
+	build and run without a GENESYS installation, so that development is not limited
+	by the number of licence activations.
+	& Figures~\ref{fig:block}, \ref{fig:layering}, Table~\ref{tab:projects} \\
+	\addlinespace
+	\req{NFR-7} & Each translation shall write a log of its inputs, configuration
+	and results, sufficient to explain an outcome after the fact.
+	& Not visible in any diagram \\
+	\addlinespace
+	\req{NFR-8} & A diagram the tool generates shall be understandable by an
+	engineer who has not read the code or model it was generated from. This is the
+	governing criterion of Section~\ref{sec:intro-what}.
+	& Figure~\ref{fig:block}, Table~\ref{tab:subsystems}; UML design document \\
+	\addlinespace
+
+	\multicolumn{3}{l}{\textit{Non-Functional, stretch}} \\
+	\addlinespace
+	\req{NFS-1} & Translation speed optimisation.
+	& Not a diagram concern \\
+	\addlinespace
+	\req{NFS-2} & The tool should remain responsive on large repositories.
+	& Not a diagram concern \\
+	\addlinespace
+	\req{NFS-3} & The tool should complete its operation within a reasonable time
+	for the size of the translation.
+	& Not a diagram concern \\
+	\addlinespace
+	\bottomrule
+\end{longtable}
+
+\section{How Each Diagram Realises Its Requirements}
+\label{sec:how-realised}
+
+Where a requirement has sub-requirements, this section names the diagram element
+that realises each, which is the level the matrix above does not reach. The
+paragraphs are those of the UML design document, carried here for the diagrams
+this document reproduces.
+
+\paragraph{Block diagram, Figure~\ref{fig:block}.}
+The separation between the \emph{In GENESYS} group and the \emph{.NET Process}
+group is what satisfies \req{NFR-2}: a fault in the analysis process cannot
+terminate the host, because they are different processes. The same separation is
+what makes \req{FS-1} reachable without redesign, since an interface placed
+inside GENESYS drives an application that already runs separately. The Code
+repository and the analysis that reads it realise \req{CA-1.1}. The filtering step is what \req{NFR-8} rests on: discarding constructs below the level a systems
+engineer reads is the mechanism by which a generated diagram becomes readable
+without the source beside it.
+
+\paragraph{State to activity diagram, Figure~\ref{fig:state-to-activity}.}
+The two parallel reads divide \req{SA-1} between them: \emph{Read States and
+Entry/Exit Behaviours} realises \req{SA-1.1}, and \emph{Read Transitions,
+Triggers and Conditions} realises \req{SA-1.2} and \req{SA-1.3} together, since a
+trigger and a guard are carried on the transition they belong to.
+
+The loop body realises \req{SA-2} one node at a time. \emph{Create Action Node
+from Entry/Exit Behaviour} is \req{SA-2.1}, \emph{Create Decision Node per Guard}
+is \req{SA-2.2} and is the step that turns a transition condition into a branch,
+and \emph{Create Control Flow to Target States} is \req{SA-2.3}. \emph{Mark State
+as Reached} and \emph{Append Unreached States and Transitions} together realise
+\req{SA-3}, the second being possible only because the first records what the
+traversal covered.
+
+\paragraph{Sequence diagram, Figure~\ref{fig:sequence}.}
+The three lifelines show the application as a participant distinct from GENESYS,
+which is the interaction \req{FS-1} would route through a script rather than
+through the user directly.
+
+\paragraph{Implementation structure, Table~\ref{tab:projects}.}
+Confining the vendor assemblies to \code{Pentateuch.Genesys} is what makes
+\req{NFR-6} achievable, since the other two projects then carry no licence
+dependency. The same confinement serves \req{NFR-2}: the analysis runs in a
+different process from anything linked against GENESYS, so a fault there cannot
+terminate the host.
+
+\paragraph{Class diagram, Figure~\ref{fig:class}.}
+\texttt{Function} carrying \texttt{parameters[]} is what makes \req{AC-2.2}
+implementable, since a prototype's signature is derived from them.
+\texttt{Absyn} as the pivot between \texttt{C\#} and \texttt{Genesys Project}
+is what allows both \req{AC-1} and \req{CA-1} to be served by one chain rather
+than two independent translators. Section~\ref{sec:components-schema} records the
+schema properties that \req{CM-2} and \req{CM-5} follow from.
+
+That \texttt{parameters[]} is modelled and not yet populated from GENESYS is why
+\req{AC-2.2} is reachable in the design before it is reachable in the code. The
+next increment does not depend on it, since it produces functions rather than
+consuming their signatures.
+
+\paragraph{State diagram, Figure~\ref{fig:state}.}
+\emph{Showing Report}, reached from success, denial and failure alike, realises
+both children of \req{FS-2}: it is where the changes are listed and where the
+outcome is stated. \emph{Awaiting Review} realises \req{CM-3.1}, and that
+\emph{Writing} is reachable only from it on acceptance realises \req{CM-3.2} and
+with it \req{NFR-3}.
+
+\paragraph{Export activity diagram, in the UML design document.}
+The opening sequence of \emph{Create Client}, \emph{Log In} and \emph{Open
+Project} realises \req{CM-1.1} and \req{CM-1.2}. \emph{Get Functions} through
+\emph{Build Method} realise \req{AC-1}, with \emph{Build Method} itself being
+\req{AC-2.1} and the forked \emph{Build Input/Output} branch being \req{AC-2.2},
+since that is where a prototype's signature is derived from a function's inputs
+and outputs. \emph{Relate to Owning Class} places each generated prototype on its
+function class. The forked branches correspond to the construct mapping required
+by \req{AC-3}, and \emph{Verify Generated Code Compiles} realises \req{AC-4}.
+
+That paragraph leaves the construct mapping open, since the forked branches are
+named but the constructs they emit are not. Specifying it is work for the
+direction after next.
+
+\section{Requirements Not Yet Realised}
+
+\begin{longtable}{L{0.10\textwidth}L{0.82\textwidth}}
+	\caption{Requirements with no diagram}\label{tab:omissions}\\
+	\toprule
+	\textbf{ID} & \textbf{Why it is absent, and what is needed} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{Why it is absent, and what is needed} \\
+	\midrule
+	\endhead
+
+	\req{NFR-4} & That the same inputs always produce the same output is a
+	property of the implementation rather than of the structure, so no diagram
+	shows it. It is verified by test \req{V-11} in the requirements
+	specification. \\
+	\addlinespace
+
+	\req{NFR-7} & Logging is behaviour of every translation rather than a step in
+	any one of them, so adding it to an activity diagram would obscure the flow
+	without clarifying the requirement. \\
+	\addlinespace
+
+	\req{NFR-5}, \req{NFS-1}, \req{NFS-2}, \req{NFS-3} & Platform and performance
+	requirements are properties of the delivered system rather than of its
+	structure or behaviour, and are addressed in the requirements specification
+	rather than here. \\
+	\addlinespace
+
+	\req{SA-1}--\req{SA-3}, \req{AS-1}--\req{AS-3} & Modelled in the two state
+	pair activity diagrams, but neither direction appears in the use case diagram
+	or the sequence diagram, both of which show only the two translations that
+	cross between the model and the code. Covering them would mean a further use
+	case in the one and a further message pair in the other, each reached by the
+	same actor. Both ends of this pair are inside GENESYS, so neither diagram's
+	subject, the boundary between the tool and the code repository, applies to
+	it. \\
+	\bottomrule
+\end{longtable}
+
+This table concerns coverage by diagram. It is distinct from
+Chapter~\ref{ch:status}, which concerns coverage by implementation, and a
+requirement can be absent from one and present in the other.
+
+\section{Diagrams Not Reproduced Here}
+\label{sec:app-not-reproduced}
+
+The UML design document carries the full diagram set. Three of its diagrams are
+not reproduced in this document because the subsystems they describe are not
+implemented, and including them here would suggest otherwise. They remain the
+design of record for that work, and the matrix above cites them by name.
+
+\begin{itemize}[nosep]
+	\item The use case diagram, which covers the actors and the four translations
+	      as a whole.
+	\item The import activity diagram, for the direction from code to a model. Its
+	      nodes are reproduced in Table~\ref{tab:import-nodes} and
+	      Section~\ref{sec:status-next} describes what it leaves open.
+	\item The export activity diagram, for the direction from a model to code.
+\end{itemize}
+
+\section{Editable Sources}
+
+Diagram sources are \code{.drawio} files, kept under \code{diagrams-src} in the
+folder of the document each belongs to. The PDFs used for typesetting are
+exported from them, and the export has to be repeated after a diagram is edited
+or the document will typeset the previous version.
+
+\begin{longtable}{L{0.44\textwidth}L{0.46\textwidth}}
+	\caption{Where diagram sources live}\label{tab:diagram-sources}\\
+	\toprule
+	\textbf{Folder} & \textbf{Contains} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Folder} & \textbf{Contains} \\
+	\midrule
+	\endhead
+
+	\code{Documentation/}\newline\code{COSC\_4920\_Architecture\_Design\_Choices/}\newline\code{diagrams-src/}
+	& The canonical form, layering, subsystems, repository pattern and pipeline
+	diagrams \\
+	\addlinespace
+	\code{Documentation/}\newline\code{COSC\_4920\_UML\_Design\_Document/}\newline\code{diagrams-src/}
+	& The state to activity, import and export activity diagrams \\
+	\bottomrule
+\end{longtable}
+
+The copies in this document's own \code{images} folder are exports, not sources.
+A diagram should not be edited there.
+
+\section{The Behaviour Vocabulary as a Model}
+
+Sequencing inside a function's behaviour diagram is held by behaviour constructs:
+Function, Loop, Loop Exit, Iterate, Select, Parallel, Replicate and Exit.
+Generation dispatches on these, so each maps to a control flow structure in the
+generated source, and extraction must produce them rather than something of its
+own devising. The set matches the construct types the GENESYS structure traversal
+interface exposes, so no construct can be silently unhandled.
+
+The vocabulary is therefore a model of \req{C-11} and is also the one design
+artefact that is executable. Each row below is a type in
+\code{Pentateuch.Absyn}, and the serialised encoding of each is given in
+Table~\ref{tab:construct-encoding}.
+
+\begin{longtable}{L{0.18\textwidth}L{0.72\textwidth}}
+	\caption{The behaviour constructs}\label{tab:vocabulary}\\
+	\toprule
+	\textbf{Construct} & \textbf{Represents} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Construct} & \textbf{Represents} \\
+	\midrule
+	\endhead
+
+	\code{Function} & An invocation of a function, with the exits it can leave by.
+	May be a recursive reference, in which case it is one item rather than an
+	expansion (\req{CA-5}) \\
+	\code{Select} & A choice between alternatives, one selection branch each \\
+	\code{Parallel} & Concurrent lanes, one kill status branch each. The construct
+	with no state machine equivalent (\req{C-12}) \\
+	\code{Loop} & Repetition of a body while a condition holds \\
+	\code{LoopExit} & An exit from the enclosing loop \\
+	\code{Iterate} & Repetition over a domain set \\
+	\code{Replicate} & Concurrent instances of one body, with a coordination rule \\
+	\code{Exit} & Termination of the enclosing structure through a named exit \\
+	\bottomrule
+\end{longtable}

@@ -1,0 +1,203 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{About This Document}
+\label{sec:intro-about}
+
+This is the software design document for the GENESYS Translation Tool, a
+bidirectional translator between models held in GENESYS and source code. It
+describes the design as it has actually been built, names the parts that are not
+built yet, and traces one subsystem from the requirement it satisfies through to
+the code and the evidence that it works. It consolidates the four documents that
+preceded it, listed in Section~\ref{sec:intro-related}, and supersedes none of
+them.
+
+\section{Purpose}
+\label{sec:intro-what}
+
+The GENESYS Translation Tool moves behavioural design between a GENESYS
+repository and a source code repository, in both directions, and leaves the two
+reconcilable afterwards. The aim is that an engineer who models in GENESYS can
+share that logic as code, and that existing code can be brought into GENESYS
+without being rebuilt by hand.
+
+The activity diagram is the pivot. Translation is specified as two reversible
+pairs that meet there.
+
+\begin{description}[nosep]
+	\item[Activity diagram \(\leftrightarrow\) state diagram] Both directions
+	entirely within GENESYS.
+	\item[Activity diagram \(\leftrightarrow\) code] Generation to C\# or
+	Visual Basic, and extraction from an existing solution.
+\end{description}
+
+Each pair is specified in its own right, so either can be used on its own.
+Because they meet at the activity diagram they also compose, so a state diagram
+reaches code in two steps and a codebase reaches a state diagram in two.
+
+Routing both pairs through the activity diagram is a deliberate choice rather
+than a convenience. A control flow graph extracted from source is a set of basic
+blocks joined by conditional edges, which is what an activity diagram already
+is, so extraction maps onto it without inventing structure the source does not
+contain. The GENESYS behaviour constructs that carry sequencing, listed in
+\req{C-11}, are activity constructs for the same reason. Holding one pivot also
+means a model and its code are compared in the same representation when the two
+are reconciled, rather than through an intervening translation.
+
+The governing criterion, taken from the client, is that an engineer should be
+able to read a generated diagram and understand the system's behaviour without
+reading its code. Where that criterion conflicts with structural fidelity to the
+source, readability takes priority. It is stated as \req{NFR-8} and verified by
+test \req{V-1}.
+
+\section{Purpose of This Document}
+\label{sec:intro-purpose}
+
+This document consolidates the design of the tool into one place. Four documents
+precede it and remain current, each answering a different question. The System
+Requirements Specification states what the tool must do and assigns every
+requirement an identifier. The UML Design Document models the structure and
+behaviour. The Architecture Design Choices document explains why the structure
+takes the shape it does. The Tool Selection Document records which external tools
+the project builds on and why the alternatives were set aside.
+
+This document draws those together and adds what none of them carries, which is
+the state of the implementation against the design, the specification of what the
+programs take in and emit, and one subsystem documented from the requirement that
+demanded it through to the evidence that it works. Requirement identifiers are
+those of the requirements specification and are used here unchanged, so that a
+claim made about the design can be traced to the requirement that motivated
+it.
+
+Where a passage is taken from one of the four, it is taken in that document's own
+wording rather than paraphrased, so that this document cannot drift from them by
+restatement.
+
+\section{Intended Audience}
+\label{sec:intro-audience}
+
+The engineers and systems engineers who model in GENESYS and want to move logic
+between the model and code without rebuilding it. Secondarily, us, who implement from this document, and any later maintainer, who needs to
+tell which constraints are imposed and which were chosen.
+
+For this document specifically, a fourth reader matters. Chapter~\ref{ch:status}
+and Chapter~\ref{ch:subsystem} are written for a team picking the work up next
+semester, who needs to know what is built, where it is, and what was deliberately
+left alone.
+
+\section{Intended Use}
+\label{sec:intro-use}
+
+A terminal-based .NET application that runs in parallel to GENESYS, connects to a
+GENESYS repository through the GENESYS Client API, reads from and writes to a
+local source repository, and performs one translation per invocation.
+
+Each translation presents what it proposes to change and writes nothing until the
+user accepts. The tool performs no version control operations of its own; the
+user manages those as they already do.
+
+\section{Product Scope}
+\label{sec:intro-scope}
+
+In scope: both translation pairs above and all four directions within them, the
+abstraction rules that keep generated diagrams readable, and the reporting that
+tells the user what the tool could not translate.
+
+Out of scope:
+
+\begin{itemize}[nosep]
+	\item Languages other than C\# and Visual Basic, C in particular.
+	\item Version control operations performed by the tool.
+	\item Diagram layout, positioning or formatting. GENESYS generates diagrams
+	      from entities, so the tool creates entities and relationships only. See
+	      \req{C-6}.
+	\item Recovering detail that the abstraction discards. A code, diagram, code
+	      cycle is not expected to reproduce the original source. See \req{C-10}.
+	\item Concurrent multi-user editing of one model through the tool.
+\end{itemize}
+
+\subsection{Scope of This Document}
+
+This document describes the design as built. Where a subsystem is designed but
+not implemented, it says so and marks it as such rather than describing an
+intention in the present tense. Claims about behaviour are limited to behaviour
+that has been observed, and the chapter on inputs and outputs is specified from
+the code that produces them.
+
+Section~\ref{sec:status-next} is the one exception. It describes the increment
+we intend to complete next, so parts of it are written in the future
+tense, and the division of work in it is a plan rather than a record.
+
+Two of the design areas a software design document often carries are not covered,
+for reasons that are properties of the tool rather than omissions. The tool has no
+user interface design beyond its command line, which is specified in
+Chapter~\ref{ch:io}, and it has no database design because it owns no persistent
+store. Both are treated in Section~\ref{sec:components-stores}. The additional
+design considerations here are therefore concentrated on input and output
+specifications.
+
+\section{Requirement Identifiers}
+\label{sec:intro-identifiers}
+
+Requirements carry identifiers so that this document and the three beside it can
+refer to them precisely.
+
+\begin{itemize}[nosep]
+	\item \req{CM-n} common to all translations.
+	\item \req{SA-n} state diagram to activity diagram.
+	\item \req{AS-n} activity diagram to state diagram.
+	\item \req{AC-n} activity diagram to code.
+	\item \req{CA-n} code to activity diagram.
+	\item \req{FS-n} stretch functional requirements.
+	\item \req{NFR-n} non-functional, minimum viable product.
+	\item \req{NFS-n} non-functional, stretch.
+\end{itemize}
+
+The four translation prefixes name the source first and the target second, so
+\req{SA-n} is state to activity and \req{AS-n} is its reverse.
+
+Constraints are \req{C-n}, assumptions \req{A-n}, risks \req{R-n}, and
+verification tests \req{V-n}. A constraint is something the environment imposes;
+a design decision taken freely is never recorded as one. The distinction matters
+here, because several of the choices below were not choices at all.
+
+\section{Related Documents}
+\label{sec:intro-related}
+
+\begin{longtable}{L{0.37\textwidth}L{0.57\textwidth}}
+	\caption{Documents this one draws on}\label{tab:related}\\
+	\toprule
+	\textbf{Document} & \textbf{What it carries that is not repeated here} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Document} & \textbf{What it carries that is not repeated here} \\
+	\midrule
+	\endhead
+
+	System Requirements & The risk register, the full user class and user need
+	lists, and the stretch requirements. Appendix~\ref{ch:app-req} reproduces the
+	requirement, constraint and assumption tables in full. \\
+	\addlinespace
+	Architecture Design Choices & The architectural patterns considered and set
+	aside, each with a verdict, and the full reasoning behind the pattern
+	selections summarised in Chapter~\ref{ch:patterns}. \\
+	\addlinespace
+	UML Design Document & The full diagram set, including the use case diagram and
+	the activity diagrams for all four translations.
+	Appendix~\ref{ch:app-models} indexes them. \\
+	\addlinespace
+	Tool Selection Document & The runtime, language and library decisions, and the
+	tools that were evaluated and not adopted. \\
+	\bottomrule
+\end{longtable}
+
+\begin{quote}
+	\small
+	\textbf{Note on document versions.} The copies of the system requirements and
+	the UML design document held in the repository's \code{Documentation} folder
+	are earlier revisions than the ones this document was written against. The
+	current revisions should be committed so that the folder is the single source
+	of truth. This is recorded as a roadblock in
+	Section~\ref{sec:status-roadblocks}.
+\end{quote}

@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{Use Case Diagram}
 \label{ch:usecase}
 
@@ -51,8 +52,17 @@ that satisfy it.
 	\bottomrule
 \end{longtable}
 
+The two use cases shown are the translations that cross between the model and
+the code. The activity and state pair does not appear here. Both of its
+directions, \req{SA-1} to \req{SA-3} and \req{AS-1} to \req{AS-3}, have both
+ends inside GENESYS and involve no code repository, so neither use case covers
+them. They are modelled in Section~\ref{sec:sa-activity} and
+Section~\ref{sec:as-activity}, and would appear here as two further use cases,
+\emph{Convert State Machine to Activity} and \emph{Convert Activity to State
+Machine}, each reached by the same actor.
+
 \section{System Boundary}
 
 Both use cases sit inside the \emph{Genesys Translation Tool} boundary. GENESYS
 itself and the code repository are outside it, consistent with
-Figure~\ref{fig:block}, where both are drawn as external systems.
+Figure~\ref{fig:block}, where both are drawn as external systems.

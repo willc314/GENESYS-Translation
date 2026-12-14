@@ -1,3 +1,4 @@
+% !TeX root = ../main.tex
 \chapter{Glossary}
 \label{ch:glossary}
 
@@ -12,11 +13,27 @@
 	\midrule
 	\endhead
 
+	Abstract syntax & The language-neutral representation a translation passes
+	through, held in \code{Pentateuch.Absyn}. Belongs to neither the source
+	language nor the model, so neither end depends on the other. \\
+	\addlinespace
 	Abstraction & The deliberate discarding of code constructs that sit below the
 	level at which a systems engineer reads a model. \\
 	\addlinespace
 	Activity & A sequential behaviour model of actions, decisions, forks and
 	merges. \\
+	\addlinespace
+	Behaviour construct & The GENESYS elements that carry sequencing within a
+	function's behaviour diagram: Function, Loop, Loop Exit, Iterate, Select,
+	Parallel, Replicate and Exit. Generation dispatches on these. \\
+	\addlinespace
+	Branch coverage & Every branch in the control flow graph is represented by a
+	decision with one outgoing edge per alternative. The completeness criterion of
+	\req{CA-4}. \\
+	\addlinespace
+	Client API & The GENESYS .NET assemblies, \code{Vitech.Genesys.Client} and
+	\code{Vitech.Genesys.Common}, through which the tool reads and writes the
+	repository. Targets .NET Framework 4.8. \\
 	\addlinespace
 	Control flow graph & Basic blocks and the edges between them, produced from
 	source by the compiler platform. \\
@@ -25,15 +42,37 @@
 	generated from entities and relationships rather than stored pictures. \\
 	\addlinespace
 	Intermediate representation & The language-neutral model exchanged between the
-	analysis and mapping halves of the tool. \\
+	analysis and mapping halves of the tool. Realised as
+	\code{Pentateuch.Absyn}. \\
+	\addlinespace
+	.NET Standard 2.0 & A specification of the API surface a library may use,
+	rather than a runtime. The highest version .NET Framework supports, and
+	therefore the only target both halves of the tool can reference. \\
+	\addlinespace
+	Path coverage & Every distinct execution path is enumerated. Grows
+	exponentially with branch count and is unbounded with loops, which is why it is
+	explicitly not a requirement. \\
+	\addlinespace
+	Roslyn & The .NET compiler platform, which exposes syntax trees, the semantic
+	model and control flow analysis as an API. Supports C\# and Visual Basic. \\
+	\addlinespace
+	Schema & The classes, attributes and relations a GENESYS project defines.
+	Per project and aliasable, which is why \req{CM-2} requires reading it at run
+	time. \\
 	\addlinespace
 	Semantic model & The compiler's resolved view of a solution, which maps a
-	syntax node to the symbol it actually references. \\
+	syntax node to the symbol it actually references. What lets a call become a
+	relationship rather than a string. \\
 	\addlinespace
 	State machine & A set of states, transitions, guards, events and entry or exit
-	behaviours. \\
+	behaviours. In the GENESYS schema a Transition is an entity class reached from
+	a State through the \emph{entered by} relationship. \\
 	\addlinespace
-	Translation & Either direction of conversion between a GENESYS model and
-	source code. \\
+	Translation & Any of the three conversions the tool performs between a GENESYS
+	model and source code, or between two model forms. \\
+	\addlinespace
+	Unstructurable & A method whose control flow cannot be reduced to nested
+	constructs, typically because of early returns, breaks from nested loops or
+	jumps. Reported rather than translated, under \req{CA-8}. \\
 	\bottomrule
 \end{longtable}

@@ -1,0 +1,365 @@
+\chapter{Software Flow}
+\label{ch:flow}
+
+\section{How a Translation Is Initiated}
+\label{sec:flow-initiation}
+
+Nothing in the tool runs on its own. There is no service, no watcher and no
+scheduled job. The tool is a terminal-based .NET application that runs in
+parallel to GENESYS and performs one translation per invocation, so every
+translation is started by a user invoking one of the programs from a command
+line, and the invocation carries everything the run needs to know. The exact
+arguments are specified in Section~\ref{sec:io-invocation}.
+
+GENESYS itself is not the initiator either. The tool is a client of the GENESYS
+service rather than a plugin inside the GENESYS process, which is what
+\req{NFR-2} requires. A failure in the tool cannot terminate GENESYS because the
+tool is not running inside it. Driving the tool from the GENESYS interface is the
+stretch requirement \req{FS-1}, and \req{C-3} is what constrains it.
+
+There are three external inputs capable of starting work, and they correspond to
+the three programs that exist.
+
+\begin{longtable}{L{0.26\textwidth}L{0.30\textwidth}L{0.34\textwidth}}
+	\caption{External inputs that initiate a run}\label{tab:initiators}\\
+	\toprule
+	\textbf{Input} & \textbf{Program} & \textbf{What it starts} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Input} & \textbf{Program} & \textbf{What it starts} \\
+	\midrule
+	\endhead
+
+	A project name and an entity name & \code{Pentateuch.Genesys} & A read of that
+	entity's structure out of the model. Implemented. \\
+	\addlinespace
+	A project name and optionally a list of classes & \code{GenesysSchemaCheck} &
+	A report on how the project's schema names those classes. Implemented. \\
+	\addlinespace
+	A solution path and an entry point & \code{Pentateuch.Translator} & A read of
+	that solution's control flow. Designed, not implemented. \\
+	\bottomrule
+\end{longtable}
+
+\section{The Session Lifecycle}
+\label{sec:flow-session}
+
+The state diagram models the lifecycle of a tool session: the states the tool
+occupies, the events that move it between them, and the point at which the user
+decides whether anything is written.
+
+It models the tool's own session, not the behaviour the tool translates. The
+behavioural models the tool produces are the subject of
+Section~\ref{sec:flow-pairs}.
+
+\umlfigure{state-diagram}{State diagram for a tool session}{fig:state}
+
+\subsection{States}
+
+\begin{longtable}{L{0.26\textwidth}L{0.46\textwidth}L{0.20\textwidth}}
+	\caption{Session states}\label{tab:states}\\
+	\toprule
+	\textbf{State} & \textbf{Description} & \textbf{Implemented} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{State} & \textbf{Description} & \textbf{Implemented} \\
+	\midrule
+	\endhead
+
+	Idle & The initial state. The tool is not running and GENESYS is in normal
+	use. & Yes \\
+	\addlinespace
+	Waiting for User Configuration & The dialog is open and the engineer is
+	choosing a translation direction and its parameters. The tool waits
+	indefinitely. & As command line arguments \\
+	\addlinespace
+	Collecting Input & The tool gathers the material the translation needs,
+	reading the selected source files or the selected model. & Model side only \\
+	\addlinespace
+	Analyzing & Extraction, abstraction and mapping run. This is the only state
+	with two outcomes. & Mapping only \\
+	\addlinespace
+	Awaiting Review & The proposed change set is displayed and the tool waits for
+	the engineer. Nothing has been written at this point. & No \\
+	\addlinespace
+	Writing & The accepted changes are applied, either to the GENESYS model or to
+	the code repository. & No \\
+	\addlinespace
+	Showing Report & Results or errors are displayed. Reached from a successful
+	write, from a denied review, and from a failed analysis. & Partly, as console
+	output \\
+	\bottomrule
+\end{longtable}
+
+The Implemented column is the only addition this document makes to the state
+table. Everything else is as the UML design document gives it.
+
+\subsection{Transitions}
+
+\begin{longtable}{L{0.30\textwidth}L{0.30\textwidth}L{0.30\textwidth}}
+	\caption{Session transitions}\label{tab:transitions}\\
+	\toprule
+	\textbf{From} & \textbf{To} & \textbf{Trigger} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{From} & \textbf{To} & \textbf{Trigger} \\
+	\midrule
+	\endhead
+	Initial & Idle & --- \\
+	Idle & Waiting for User Configuration & Click on Toolbar \\
+	Waiting for User Configuration & Collecting Input & Run \\
+	Collecting Input & Analyzing & Done \\
+	Analyzing & Awaiting Review & Success \\
+	Analyzing & Showing Report & Error \\
+	Awaiting Review & Writing & User Accepts \\
+	Awaiting Review & Showing Report & User Denies \\
+	Writing & Showing Report & Done \\
+	Showing Report & Idle & Close \\
+	\bottomrule
+\end{longtable}
+
+\subsection{Design Decisions}
+
+\paragraph{Two states are actually waits.}
+Waiting for User Configuration and Awaiting Review are states rather than steps,
+because the tool stops indefinitely in each until the engineer acts. Every other
+state could be interpreted as an action: it is transient and leaves of its own
+accord.
+
+\paragraph{Nothing is written before review.}
+Writing is reachable only through Awaiting Review and only on acceptance. Every
+other path to Showing Report leaves the model and the repository untouched, so
+the guarantee that a cancelled or failed session writes nothing is a property of
+the diagram's shape rather than a note attached to it.
+
+\paragraph{One reporting state for three outcomes.}
+Success, denial and failure all converge on Showing Report. This keeps the
+diagram compact, and means the engineer always returns to Idle by the same
+route.
+
+\paragraph{The trigger that starts a session.}
+\emph{Click on Toolbar} names how the engineer invokes the tool, not where the
+tool runs. In the committed deliverable the invocation is a command line; under
+\req{FS-1} the same transition is fired by a GENESYS script behind a toolbar
+button. The states and transitions are the same either way, which is why the
+diagram does not distinguish them.
+
+\paragraph{Review as a requirement, not a convenience.}
+That no path reaches \emph{Writing} except through \emph{Awaiting Review} and an
+acceptance is \req{CM-3}, and the guarantee it provides is \req{NFR-3}.
+
+\subsection{The Implemented Sequence Within Collecting Input and Analyzing}
+\label{sec:flow-implemented}
+
+The states above are the lifecycle. This subsection records the concrete steps
+the GENESYS facing program performs inside two of them, because that is the part
+with code behind it and the part where a run most often fails.
+
+The connection sequence is explicit in the design rather than folded into a
+single connect step, because each of its steps can fail independently and because
+the client is the component that carries the vendor dependency. Steps marked as
+designed have no code behind them yet.
+
+\begin{enumerate}
+	\item \textbf{Start.} The program is invoked. Arguments are read, and defaults
+	      are applied where an argument is absent.
+	\item \textbf{Create client.} A client session is created and the local
+	      repository configuration is obtained from it. This is the step at which a
+	      missing or unactivated licence component fails the run, and the failure is
+	      reported against the connection rather than against the model.
+	\item \textbf{Log in.} Credentials are presented to the service. The service
+	      performs the authentication, so a rejection here is a rejection by GENESYS
+	      rather than a check inside the tool.
+	\item \textbf{Open the project.} The named project is opened from the
+	      repository. One project at a time, which is a property of the edition in
+	      use (\req{C-5}).
+	\item \textbf{Resolve the schema.} Classes of interest are resolved against
+	      what the project's schema reports rather than against assumed names
+	      (\req{CM-2}). A project that has aliased a class is handled here or not at
+	      all.
+	\item \textbf{Locate the entity.} The named entity is found in the project. An
+	      entity that holds no structure is reported as such and the run ends,
+	      because only processing units carry one.
+	\item \textbf{Traverse.} The entity's structure is walked through the vendor's
+	      visitor interface, and each callback is recorded as a vocabulary item with
+	      its owner. The result of this step is a flat list, not a tree.
+	\item \textbf{Assemble.} The flat list is built into a behaviour tree, and
+	      anything that cannot be placed is reported as a diagnostic rather than
+	      dropped (\req{CM-4.2}). This step is pure and runs without GENESYS, which
+	      is why it is the step the tests cover.
+	\item \textbf{Report.} The tree is rendered, and any diagnostics are listed.
+	      The run ends here as currently implemented.
+	\item \textbf{Serialise and hand over.} \emph{Designed.} The model is written
+	      to the format in Section~\ref{sec:io-model} and passed to the other
+	      process.
+	\item \textbf{Review and write.} \emph{Designed.} The proposed change set is
+	      presented, and nothing is written until the user accepts (\req{CM-3}). A
+	      run abandoned here leaves both stores unchanged (\req{NFR-3}).
+\end{enumerate}
+
+Steps two through six are where the environment can defeat a run, and they are
+ordered so that the earliest failure is the most specific. The tool cannot make
+the environment correct, but it can avoid reporting a licensing problem as a
+model problem, which was a real cost during development as recorded in
+Section~\ref{sec:status-lessons}.
+
+\section{Flow Across the Process Boundary}
+\label{sec:flow-boundary}
+
+Because the two halves do not share a process, a translation that involves both
+notations is two runs with a serialised model between them.
+Figure~\ref{fig:sequence} gives the sequence for both directions.
+
+\umlfigure{sequence-diagram}{Sequence diagram for both translation
+	directions}{fig:sequence}
+
+Only the serialised model crosses. No object graph, no handle and no open session
+is shared, which means neither side can hold a reference into the other's
+runtime. That is a consequence of the constraint rather than a goal, but it has
+the useful property that each side can be run and inspected on its own, with a
+model file as its input or its output.
+
+\section{Flow of Each Translation}
+\label{sec:flow-pairs}
+
+The UML design document specifies the four translations as activity diagrams and
+is the design of record for them. This section carries the two that bear on the
+work described elsewhere in this document.
+
+\subsection{State Machine to Activity Diagram}
+
+\umlfigure{state-to-activity}{State machine to activity diagram}{fig:state-to-activity}
+
+Every state and transition has a place to land. An action node for each state
+behaviour, a decision node for each guarded transition, and a control flow edge
+for each transition (\req{SA-2}). Guards become decision nodes rather than
+separate states, and reachability is tracked during the walk so that the
+\req{SA-3} option can add unreached states afterwards rather than during
+traversal.
+
+Going the other way, the parallel construct has nowhere to land, which is why
+that direction has \req{AS-3} and this one does not. The parallel gate reports
+rather than flattens.
+
+\subsection{Code to a Model}
+\label{sec:flow-import}
+
+This direction reads a source solution and produces entities in GENESYS. It is
+the increment described in Section~\ref{sec:status-next}. Its activity diagram
+is in the UML design document; the nodes are reproduced below with a column
+recording what exists.
+
+\begin{longtable}{L{0.26\textwidth}L{0.48\textwidth}L{0.18\textwidth}}
+	\caption{Import activity nodes}\label{tab:import-nodes}\\
+	\toprule
+	\textbf{Node} & \textbf{Description} & \textbf{Implemented} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Node} & \textbf{Description} & \textbf{Implemented} \\
+	\midrule
+	\endhead
+
+	Select User Configurations & The engineer chooses the solution, the entry
+	point and the depth to which calls are followed. & No \\
+	\addlinespace
+	Load Solution and Resolve Symbols & The solution is opened and symbols are
+	resolved through the compiler's semantic model, so that a call is matched to
+	the method it actually invokes rather than to a name. & No, strand B \\
+	\addlinespace
+	Symbols Resolved? & A quality gate. Branches when references cannot be
+	resolved, typically from a project that does not build. & No \\
+	\addlinespace
+	Record Unresolved Symbols & Notes what could not be resolved and rejoins the
+	main flow, so extraction continues with a partial but honestly labelled
+	result. & Diagnostic code exists \\
+	\addlinespace
+	Seed Queue with Entry Point & Places the selected method into the work
+	queue. & No \\
+	\addlinespace
+	Take Next Method from Queue & Removes the next method awaiting processing. The
+	loop control point. & No \\
+	\addlinespace
+	Queue Empty? & The terminating condition. When no methods remain, control
+	passes to the review and write sequence. & No \\
+	\addlinespace
+	Build Control Flow Graph & Produces the basic blocks and edges for one
+	method. & No, strand B \\
+	\addlinespace
+	Reducible to Constructs? & A quality gate. Branches when control flow cannot
+	be expressed as nested constructs, which early returns and breaks from nested
+	loops can cause. & No, see
+	Section~\ref{sec:status-next-structuring} \\
+	\addlinespace
+	Flag Method as Unstructurable & Records the method and the construct
+	responsible, then returns to the queue, so one awkward method does not stop the
+	run. & Diagnostic codes exist \\
+	\addlinespace
+	Walk Control Flow Graph & Traverses the graph, dispatching on the structure of
+	each branch and loop. & No, strand C \\
+	\addlinespace
+	Apply Abstraction Rules & Discards constructs below the significance
+	threshold, which is what keeps the resulting diagram readable and is where
+	\req{NFR-8} is enforced on this path. & No, see
+	Section~\ref{sec:status-next-prereq} \\
+	\addlinespace
+	Derive Node Names from Code & Produces a name for each node from the
+	identifiers and structure of the code it came from, as \req{CA-7} requires. It
+	precedes entity creation because an entity cannot be created without its
+	name. & No, see Section~\ref{sec:status-next-structuring} \\
+	\addlinespace
+	Map to GENESYS Entities & Produces the entities and relationships
+	corresponding to what survived the abstraction. & No, strand A \\
+	\addlinespace
+	Enqueue Called Methods within Depth Limit & Extends the queue with methods the
+	walk discovered, bounded by the depth the engineer selected, then returns to
+	the queue. & No \\
+	\addlinespace
+	Report Unused Variables, Methods and Classes & Reports code the walk never
+	reached, as \req{CA-6} requires. It sits after the queue drains because what is
+	unused can only be known once everything reachable has been processed. &
+	Diagnostic code exists \\
+	\addlinespace
+	Reconcile Renames and Moves & Matches code symbols to the model entities they
+	produced on an earlier run rather than treating a rename as a deletion and a
+	creation. Drawn dashed because \req{FS-3} is a stretch requirement. & No,
+	stretch \\
+	\addlinespace
+	Review and Write & The shared sequence of
+	Section~\ref{sec:flow-review}. & No, strand A \\
+	\bottomrule
+\end{longtable}
+
+Three of the design decisions behind that flow bear on the work ahead.
+
+\paragraph{A bounded queue rather than recursion.}
+The queue is what bounds the walk to the depth the engineer selected, and a
+method already processed is not enqueued again, so a loop and a recursive call
+each produce one item rather than an expansion. That satisfies \req{CA-3.2} and
+\req{CA-5} together.
+
+\paragraph{Both quality gates continue rather than abort.}
+Unresolved symbols and unstructurable methods are recorded and the run carries
+on. One awkward method does not cost the whole translation, and the result is
+partial but honestly labelled.
+
+\paragraph{Abstraction after the walk, not during it.}
+Applying the rules to a completed graph rather than during traversal is what
+allows \req{CA-4} to be checked, since every branch is present before anything is
+discarded.
+
+\section{The Shared Review and Write Sequence}
+\label{sec:flow-review}
+
+Every translation that changes something ends the same way. The proposed change
+set is presented, the user accepts or cancels, and on acceptance the whole set is
+applied while on cancellation none of it is. The design is the \pattern{Command}
+change set of Section~\ref{sec:patterns-command}, and the property \req{NFR-3}
+asks for is structural rather than something undone afterwards, because nothing
+has been written at the point the decision is made.
+
+This sequence is common to all four translations and is not implemented in any of
+them.

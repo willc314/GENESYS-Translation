@@ -1,0 +1,147 @@
+%=============================================================================
+%  Software Design Document
+%  COSC 4920 Senior Design  --  Team Pentateuch
+%
+%  Build:  pdflatex main.tex   (twice, for the contents)
+%     or:  latexmk -pdf main.tex
+%
+%  No flags needed. Diagrams are read from the PDFs in images/, which are
+%  exported from the drawio sources kept with the UML and Architecture
+%  documents. Re-export after editing a diagram so the PDF matches.
+%=============================================================================
+\documentclass[11pt,letterpaper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+% Lets a long URL break across lines instead of running into the margin
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{\def\UrlBreaks{\do\/\do-\do.\do:\do?\do=\do\&\do\_}}
+
+\graphicspath{{images/}}
+
+% Long monospace names such as Pentateuch.Translator cannot hyphenate, so give
+% TeX some room to stretch a line rather than letting it run into the margin
+\emergencystretch=3em
+\hbadness=4000
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Requirement identifier, so traceability references are consistent and searchable
+\newcommand{\req}[1]{\texttt{#1}}
+
+% A type, member, file or command name as it appears in the repository
+\newcommand{\code}[1]{\texttt{#1}}
+
+% A named design pattern
+\newcommand{\pattern}[1]{\textsc{#1}}
+
+%-----------------------------------------------------------------------------
+% \umlfigure{basename}{caption}{label}
+%
+% Pass the file name WITHOUT an extension. Falls back to a visible placeholder
+% so the document always compiles even if a diagram has not been exported.
+%-----------------------------------------------------------------------------
+\newcommand{\umlplaceholder}[1]{%
+	\fbox{\parbox[c][0.30\textheight][c]{0.92\textwidth}{\centering
+			\textcolor{gray}{\large Diagram placeholder}\\[0.6em]
+			\textcolor{gray}{\texttt{images/#1.pdf}}\\[0.6em]
+			\textcolor{gray}{\small Export the diagram to \texttt{images/} to replace this.}}}%
+}
+
+\newcommand{\umlfigure}[3]{%
+	\begin{figure}[htbp]
+		\centering
+		\IfFileExists{images/#1.pdf}{%
+			\includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{#1.pdf}%
+		}{\IfFileExists{images/#1.png}{%
+				\includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{#1.png}%
+			}{%
+				\umlplaceholder{#1}%
+			}}
+		\caption{#2}
+		\label{#3}
+	\end{figure}%
+}
+
+% Listing environment for the input and output specimens in Chapter 6
+\DefineVerbatimEnvironment{specimen}{Verbatim}
+{fontsize=\small,frame=single,framesep=3mm,rulecolor=\color{gray}}
+
+%-----------------------------------------------------------------------------
+\title{\vspace{-1cm}\Large Software Design Document\\[0.3em]
+	\normalsize for\\[0.3em]
+	\Large GENESYS Translation Tool}
+\author{Team Pentateuch\\[0.6em]
+	William Chen \quad Luca Hergan \quad Sean Healy\\[1em]
+	Marquette University\\[0.5em]
+	COSC 4920 Senior Design\\[0.5em]
+	Farzeen Harunani}
+\date{December 10, 2026}
+
+\begin{document}
+
+\begin{titlepage}
+	\centering
+	\vspace*{3.5cm}
+
+	{\Large Software Design Document\par}
+	\vspace{0.8em}
+	{\normalsize for\par}
+	\vspace{0.8em}
+	{\LARGE GENESYS Translation Tool\par}
+
+	\vspace{2.5cm}
+
+	{\large Team Pentateuch\par}
+	\vspace{0.8em}
+	{William Chen \quad Luca Hergan \quad Sean Healy\par}
+
+	\vspace{1.8cm}
+
+	{Marquette University\par}
+	\vspace{0.5em}
+	{COSC 4920 Senior Design\par}
+	\vspace{0.5em}
+	{Farzeen Harunani\par}
+
+	\vspace{1.2cm}
+
+	{December 11, 2026\par}
+
+	\vfill
+\end{titlepage}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\setcounter{page}{1}
+
+\input{content/00-introduction}
+\input{content/01-status}
+\input{content/02-resources}
+\input{content/03-overview}
+\input{content/04-components}
+\input{content/05-patterns}
+\input{content/06-flow}
+\input{content/07-io}
+\input{content/08-subsystem}
+
+\appendix
+\input{content/10-appendix-requirements}
+\input{content/11-appendix-models}
+\input{content/12-appendix-tests}
+\input{content/13-appendix-references}
+
+\end{document}

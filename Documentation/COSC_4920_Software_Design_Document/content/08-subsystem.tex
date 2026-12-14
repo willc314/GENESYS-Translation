@@ -1,0 +1,243 @@
+\chapter{Subsystem in Full: The Structure Reading Path}
+\label{ch:subsystem}
+
+\section{Why This Subsystem}
+\label{sec:subsystem-why}
+
+This chapter documents one subsystem from the requirement that demanded it
+through to the code and the evidence that it works. The structure reading path is
+chosen because it is the only part of the tool that currently runs the whole
+distance. A requirement names the constructs it has to handle, a design decides
+how to hold them, code implements it at known locations, tests cover it, and a
+real GENESYS model has been read through it.
+
+The subsystem spans two components. The part that is specific to GENESYS lives
+in the adapter, and the part that is not lives in the shared representation. The
+boundary between them is the reason the larger part can be tested at all.
+
+\section{The Requirements It Fulfils}
+\label{sec:subsystem-reqs}
+
+\begin{longtable}{L{0.11\textwidth}L{0.79\textwidth}}
+	\caption{Requirements this subsystem carries}\label{tab:subsystem-reqs}\\
+	\toprule
+	\textbf{ID} & \textbf{What it demands of this subsystem} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{ID} & \textbf{What it demands of this subsystem} \\
+	\midrule
+	\endhead
+
+	\req{C-11} & Sequencing in a GENESYS behaviour diagram is carried by eight
+	named constructs. Every translation has to handle all of them, so the
+	representation needs a place for each. This is the constraint the vocabulary
+	is built from. \\
+	\addlinespace
+	\req{CM-4.2} & Model elements that could not be mapped have to be reported.
+	The assembler cannot silently drop an item it cannot place. \\
+	\addlinespace
+	\req{NFR-4} & The same input has to produce the same output, including the
+	ordering of generated elements. The order the traversal reports has to survive
+	into the tree and out through the printer and the serialiser. \\
+	\addlinespace
+	\req{NFR-6} & The projects that do not reference the GENESYS assemblies have to
+	build and run without a GENESYS installation. This is what forces the split
+	between the adapter and the representation. \\
+	\addlinespace
+	\req{CA-2} & An activity diagram has to be creatable from extracted control
+	flow. The vocabulary is the target that direction will land in, so it has to be
+	expressible from code as well as from GENESYS. \\
+	\bottomrule
+\end{longtable}
+
+\section{How It Is Designed}
+\label{sec:subsystem-design}
+
+\subsection{Composite, Because the Structure Is a Tree}
+
+A behaviour structure nests. A loop contains a sequence that contains a
+selection that contains further loops, to arbitrary depth, and the
+\code{SAMPLE: Fast Food} structure is seven levels deep. The vocabulary is
+therefore a \pattern{Composite}, with an abstract item at the root of the
+hierarchy and one concrete type per construct.
+
+\subsection{Visitor, Because the Vendor API Requires One}
+
+The traversal is a \pattern{Visitor}, and this was not a free choice. The GENESYS
+client API exposes structure traversal as a visitor interface, so the adapter has
+to implement one whatever the rest of the design would prefer. Matching that
+shape in the representation means the adapter is a translation between two
+visitors rather than a translation between a visitor and something else.
+
+The pattern earns its place independently of that. Every operation over a
+behaviour tree, the printer and the serialiser today and the code generator
+later, is written once over the interface. Adding a construct becomes a
+compile error at every operation that has not handled it, which is the property
+that matters for a vocabulary that is specified by a requirement and may grow.
+
+\subsection{Twelve Methods, Not Eight}
+
+\req{C-11} names eight constructs. The traversal interface has twelve methods,
+because the vendor API reports branches as items in their own right and there
+are four kinds of them. A branch carries an annotation, appears in the reported
+list with its own identity, and is where a construct's children actually hang.
+Every construct that has children has at least one branch beneath it, and a
+\code{Select} or a \code{Parallel} has one for every alternative or lane, so
+branches account for a substantial share of the items in any real structure.
+
+A vocabulary built from the requirement text alone would have had nowhere to put
+them, and the adapter would have had to invent a mapping. Modelling them
+explicitly means the representation holds what GENESYS actually reports rather
+than an interpretation of it.
+
+\begin{longtable}{L{0.24\textwidth}L{0.66\textwidth}}
+	\caption{The four branch kinds and what owns them}\label{tab:branches}\\
+	\toprule
+	\textbf{Branch} & \textbf{Owned by} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Branch} & \textbf{Owned by} \\
+	\midrule
+	\endhead
+
+	\code{StructureBranch} & The root of a structure, and \code{Loop} and
+	\code{Iterate} for their bodies \\
+	\code{SelectionBranch} & \code{Select}, one per alternative \\
+	\code{KillStatusBranch} & \code{Parallel} and \code{Replicate}, one per lane \\
+	\code{ExitBranch} & \code{Function}, one per named exit \\
+	\bottomrule
+\end{longtable}
+
+\subsection{The Assembly Rules}
+
+The adapter receives callbacks and produces a flat list. Each item has an
+identity and the identity of its owner, which is how GENESYS expresses the
+nesting. Building the tree is a separate step, in a separate component, for the
+reason given above.
+
+The assembler enforces four rules, and an item that violates one is reported
+rather than placed.
+
+\begin{enumerate}[nosep]
+	\item The root of a structure is a branch, never a construct.
+	\item A construct never holds children directly. It holds branches, and the
+	      branches hold the children.
+	\item Each construct owns branches of one kind only, as given in
+	      Table~\ref{tab:branches}.
+	\item Every item's owner has to be present in the reported list.
+\end{enumerate}
+
+The rules matter because they are what makes the tree well formed independently
+of what the traversal reported. If GENESYS reports something the rules do not
+allow, that is a finding about the model or about an assumption, and it surfaces
+as a diagnostic under \req{CM-4.2} rather than as a malformed tree that fails
+later in a translation.
+
+\umlfigure{class-diagram}{Class diagram. The vocabulary, the traversal interface
+	and the assembler.}{fig:class}
+
+\section{Where It Is in the Repository}
+\label{sec:subsystem-where}
+
+All paths are relative to the repository root. Line counts are as of the commit
+this document was written against.
+
+\begin{longtable}{L{0.52\textwidth}L{0.08\textwidth}L{0.30\textwidth}}
+	\caption{Source files of this subsystem}\label{tab:subsystem-files}\\
+	\toprule
+	\textbf{Path} & \textbf{Lines} & \textbf{Holds} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\textbf{Path} & \textbf{Lines} & \textbf{Holds} \\
+	\midrule
+	\endhead
+
+	\multicolumn{3}{l}{\emph{Shared representation, no GENESYS dependency}} \\
+	\addlinespace
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Behaviour/StructureItems.cs}
+	& 197 & The abstract item and the eight constructs \\
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Behaviour/Branches.cs}
+	& 110 & The abstract branch and the four kinds \\
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Behaviour/IStructureItemVisitor.cs}
+	& 93 & The twelve method interface and the walker \\
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Behaviour/StructureAssembler.cs}
+	& 273 & The flat reported form, and the tree builder \\
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Behaviour/StructurePrinter.cs}
+	& 50 & The indented rendering \\
+	\code{Translation App/Pentateuch.Absyn/}\newline\code{Diagnostics.cs}
+	& 118 & The diagnostic record and code vocabulary \\
+	\addlinespace
+	\multicolumn{3}{l}{\emph{Adapter, requires a licensed GENESYS installation}} \\
+	\addlinespace
+	\code{Translation App/Pentateuch.Genesys/}\newline\code{StructureReader.cs}
+	& 103 & Implements the vendor visitor and records items \\
+	\addlinespace
+	\multicolumn{3}{l}{\emph{Tests}} \\
+	\addlinespace
+	\code{Translation App/Pentateuch.Absyn.Tests/}\newline\code{StructureTests.cs}
+	& 146 & The vocabulary and visitor dispatch \\
+	\code{Translation App/Pentateuch.Absyn.Tests/}\newline\code{StructureAssemblerTests.cs}
+	& 264 & The assembly rules and the diagnostics \\
+	\code{Translation App/Pentateuch.Absyn.Tests/}\newline\code{StructurePrinterTests.cs}
+	& 66 & The rendering and its indentation \\
+	\bottomrule
+\end{longtable}
+
+The division in that table is the design. Eight hundred and forty one lines hold
+the vocabulary, the rules and the reporting, and reference nothing from GENESYS.
+One hundred and three lines translate vendor callbacks into that vocabulary and
+reference GENESYS throughout. The second number is the part that
+cannot be tested automatically, and keeping it small was the point.
+
+\section{How It Is Tested}
+\label{sec:subsystem-tested}
+
+The representation side is covered by the test project, which runs in CI on
+every push along with the build of both framework independent projects and the
+check that no licensed assembly has been committed. The tests cover the
+vocabulary and visitor dispatch, each of the assembly rules together with the
+diagnostic it produces when violated, the preservation of reported order for
+\req{NFR-4}, and the printer's rendering and indentation.
+
+The adapter side cannot be covered that way, since a CI runner has no GENESYS
+installation. Its evidence is a manual run.
+
+\paragraph{The evidence for \req{C-11} and \req{CM-4.2}.} The reading path was
+run on the \code{SAMPLE: Fast Food} project supplied with GENESYS, reading
+the structure of \code{Operate FF Restaurant}. Every item the traversal reported
+was placed into the vocabulary. The assembler produced no diagnostics, meaning
+no item was unplaceable under any of the four rules, across a structure nested
+seven levels deep. The resulting tree was rendered and compared with the
+output of the vendor's own structure traversal sample, and the content and the
+ordering matched exactly.
+
+That comparison is what makes the run evidence rather than a demonstration. The
+vendor sample is an independent rendering of the same structure, so agreement
+between the two means the vocabulary holds what GENESYS reports, and
+disagreement would have located the fault. One discrepancy was found this way
+and fixed, in the printer's indentation of a construct relative to the branch it
+owns, which the comparison exposed and which the printer tests now assert
+exactly.
+
+\section{What This Subsystem Does Not Do}
+\label{sec:subsystem-gaps}
+
+Stated so that the claim above is not read as more than it is.
+
+\begin{itemize}[nosep]
+	\item It reads. There is no path from the vocabulary back into GENESYS, so
+	      nothing here has been exercised in the direction that writes.
+	\item A \code{Function} item currently references the function it invokes by
+	      name. A name is not guaranteed unique in general, and resolving references
+	      by identity instead is an open item recorded in the work breakdown.
+	\item It has been run on one model. \code{SAMPLE: Fast Food} is a vendor
+	      sample rather than a stress case, and the element ceilings of the edition in
+	      use (\req{C-5}) mean no large model has been read.
+	\item Only the structure of an entity is read. The surrounding model data that
+	      \code{FunctionDefinition} has room for, such as parameters and initial
+	      conditions, is represented and serialised but is not yet populated from
+	      GENESYS.
+\end{itemize}
