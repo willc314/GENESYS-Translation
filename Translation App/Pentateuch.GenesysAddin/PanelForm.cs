@@ -447,7 +447,11 @@ namespace Pentateuch.GenesysAddin
         private void Restore(string translatorPath)
         {
             var saved = settings.Get("translator");
-            translator.Text = File.Exists(saved) ? saved : translatorPath ?? saved;
+            // The translator the panel was installed with wins over a remembered one: after
+            // installing from another folder, a remembered path would keep the old translator
+            // running with the new panel. The remembered one is for when that one is missing.
+            translator.Text = !string.IsNullOrEmpty(translatorPath) && File.Exists(translatorPath) ? translatorPath
+                : File.Exists(saved) ? saved : translatorPath ?? saved;
             tabs.SelectedIndex = Math.Max(0, Math.Min(tabs.TabCount - 1, int.TryParse(settings.Get("tab", "0"), out var tab) ? tab : 0));
             m2cFunction.Text = settings.Get("m2c.function");
             m2cFile.Text = settings.Get("m2c.file");

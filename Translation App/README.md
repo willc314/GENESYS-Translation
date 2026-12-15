@@ -47,6 +47,10 @@ dotnet run --project Pentateuch.Translator -- --roslyn-demo
 - **Genesys** with `--sample` is Vitech's StructureTraversalSample: it logs in with GENESYS's default account (`Administrator` / `admin`, set in `SampleStructureDemo.cs`), prints the function's behavior diagram and the same structure as `Pentateuch.Absyn`, and waits for Enter. Without names, it uses the sample's `"SAMPLE: Fast Food"` and `"Operate FF Restaurant"`. With the GENESYS Software Example imported, try `"GENESYS Software Example" "_Do Engine States State"`. With no arguments the program is the host the translator talks to and is not meant to be run by hand.
 - **Translator** with `--roslyn-demo` is the first Roslyn test: it generates classes from `schema.json` and saves them to `Pentateuch.Translator\bin\Debug\net10.0\generated.cs`.
 
+**Demo files.** `Samples` has two C# files to translate. In the Pentateuch panel, choose Code → Model and Loose .cs / .vb files; from the command line, use `--source`:
+- `Samples\CoffeeMachine.cs`, method `CoffeeMachine.BrewCup`: one method that uses every construct the translator handles (calls, if/else, a loop with a break, a foreach, an early return).
+- `Samples\VendingMachine.cs`, method `VendingMachine.Sell`: several methods that call each other, to try Every method (`--all-methods`), Follow calls (`--depth`) and the state diagram (`--state-diagram`).
+
 If opening a project with `--solution` times out after pulling this change, delete `Pentateuch.Translator\bin` and `obj` and build again.
 
 # Contribute
