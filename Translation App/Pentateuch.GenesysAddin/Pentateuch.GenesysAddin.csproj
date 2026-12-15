@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Pentateuch panel inside GENESYS. A GENESYS script, run from a button on
+       GENESYS's custom ribbon, loads this assembly and opens the panel on the project
+       GENESYS has open. The panel runs Pentateuch.Translator as before, and serves its
+       requests itself, over a named pipe, from inside GENESYS: no second login, and
+       what is written shows in GENESYS at once.
+
+       .NET Framework 4.8 because GENESYS is, and the script loads this assembly into it.
+
+       Run as a program of its own, it installs or removes the script and the ribbon
+       button, or opens the panel on the in-memory stand-in with no GENESYS at all; see
+       Program.cs for its options.
+
+       The GENESYS parts (the script's entry point and the installer, under Genesys\)
+       are compiled only when GenesysInstallDir points at an installation, as for
+       Pentateuch.Genesys; the panel itself is not, so it can be tried anywhere. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Pentateuch.GenesysAddin</RootNamespace>
+    <AssemblyName>Pentateuch.GenesysAddin</AssemblyName>
+    <Nullable>disable</Nullable>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>x64</PlatformTarget>
+    <_GenesysDir Condition="'$(GenesysDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == '' And '$(GenesysInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysInstallDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == ''">C:\Program Files\Vitech\GENESYS 2026 University Edition\</_GenesysDir>
+    <HasGenesys Condition="'$(_GenesysDir)' != '' And Exists('$(_GenesysDir)Vitech.Genesys.Client.dll')">true</HasGenesys>
+    <DefineConstants Condition="'$(HasGenesys)' == 'true'">$(DefineConstants);GENESYS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pentateuch.Genesys\Pentateuch.Genesys.csproj" />
+    <ProjectReference Include="..\Pentateuch.Absyn\Pentateuch.Absyn.csproj" />
+    <!-- Model to code, so far only the structure traversal (unfinished). -->
+    <ProjectReference Include="..\Pentateuch.ModelToCode\Pentateuch.ModelToCode.csproj" />
+    <None Include="..\Pentateuch.Genesys\App.config" Link="App.config" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HasGenesys)' != 'true'">
+    <Compile Remove="Genesys\**\*.cs" />
+    <None Include="Genesys\**\*.cs" />
+  </ItemGroup>
+
+  <!-- Referenced, not copied: inside GENESYS these are already loaded, and the
+       installer, run on its own, finds them through the copies Pentateuch.Genesys makes. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <Reference Include="Vitech.Genesys"><HintPath>$(_GenesysDir)Vitech.Genesys.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Vitech.Genesys.Client"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Vitech.Genesys.Common"><HintPath>$(_GenesysDir)Vitech.Genesys.Common.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- The installer runs outside GENESYS and logs in, so it needs what Pentateuch.Genesys
+       needs beside it; see the comment there. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <None Include="$(_GenesysDir)hasp_windows*.dll;$(_GenesysDir)hasp_net_windows*.dll;$(_GenesysDir)apidsp_windows*.dll;$(_GenesysDir)Vitech.Genesys*.dll;$(_GenesysDir)Microsoft.CodeAnalysis*.dll;$(_GenesysDir)System.Collections.Immutable.dll;$(_GenesysDir)System.Reflection.Metadata.dll;$(_GenesysDir)System.Composition*.dll;$(_GenesysDir)System.Threading.Tasks.Extensions.dll;$(_GenesysDir)System.Runtime.CompilerServices.Unsafe.dll;$(_GenesysDir)System.Text.Encoding.CodePages.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+
+  <Target Name="WarnGenesysMissing" BeforeTargets="CoreCompile" Condition="'$(HasGenesys)' != 'true'">
+    <Warning Text="GENESYS Client API not found (set GenesysInstallDir). Pentateuch.GenesysAddin is built without its GENESYS entry point and installer; only --fake works." />
+  </Target>
+
+</Project>

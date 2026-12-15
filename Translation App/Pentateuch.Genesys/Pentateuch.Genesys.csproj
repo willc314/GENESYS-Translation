@@ -1,35 +1,81 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The only project that references the GENESYS Client API. Those assemblies
+       target .NET Framework 4.8, so this project must too (C-1), and it runs as a
+       separate program that the translator starts and talks to.
+
+       The GENESYS assemblies are licensed and are not in the repository. Point
+       GenesysInstallDir at a local installation, for example with
+           msbuild /p:GenesysInstallDir="C:\Program Files\Vitech\GENESYS 2026 University Edition\"
+       or an environment variable of the same name. Without it, the project still
+       builds everything except Vendor\ (the adapter over the Client API), so the
+       fake repository and the host loop can be worked on with no installation. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- The GENESYS API only runs on .NET Framework 4.8 -->
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <!-- Where GENESYS is installed -->
-    <GenesysDir Condition="'$(GenesysDir)' == ''">C:\Program Files\Vitech\GENESYS 2026 University Edition</GenesysDir>
+    <RootNamespace>Pentateuch.Genesys</RootNamespace>
+    <AssemblyName>Pentateuch.Genesys</AssemblyName>
+    <Nullable>disable</Nullable>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- Accept the directory with or without a trailing slash. Passing one on a
+         command line is awkward, because /p:GenesysInstallDir="...\" lets the
+         backslash escape the closing quote. -->
+    <_GenesysDir Condition="'$(GenesysDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == '' And '$(GenesysInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysInstallDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == ''">C:\Program Files\Vitech\GENESYS 2026 University Edition\</_GenesysDir>
+    <HasGenesys Condition="'$(_GenesysDir)' != '' And Exists('$(_GenesysDir)Vitech.Genesys.Client.dll')">true</HasGenesys>
+    <DefineConstants Condition="'$(HasGenesys)' == 'true'">$(DefineConstants);GENESYS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Pentateuch.Absyn\Pentateuch.Absyn.csproj" />
+    <Reference Include="System.ServiceModel" />
   </ItemGroup>
 
-  <!-- GENESYS API assemblies -->
-  <ItemGroup>
-    <Reference Include="Vitech.Genesys" HintPath="$(GenesysDir)\Vitech.Genesys.dll" />
-    <Reference Include="Vitech.Genesys.Client" HintPath="$(GenesysDir)\Vitech.Genesys.Client.dll" />
-    <Reference Include="Vitech.Genesys.Client.Utilities" HintPath="$(GenesysDir)\Vitech.Genesys.Client.Utilities.dll" />
-    <Reference Include="Vitech.Genesys.Common" HintPath="$(GenesysDir)\Vitech.Genesys.Common.dll" />
-    <Reference Include="Vitech.Genesys.License" HintPath="$(GenesysDir)\Vitech.Genesys.License.dll" />
-    <Reference Include="Vitech.Genesys.License.Provider" HintPath="$(GenesysDir)\Vitech.Genesys.License.Provider.dll" />
-    <Reference Include="Vitech.Genesys.Logging" HintPath="$(GenesysDir)\Vitech.Genesys.Logging.dll" />
-    <Reference Include="Vitech.Genesys.Random" HintPath="$(GenesysDir)\Vitech.Genesys.Random.dll" />
+  <ItemGroup Condition="'$(HasGenesys)' != 'true'">
+    <Compile Remove="Vendor\**\*.cs;SampleStructureDemo.cs;StructureReader.cs;StructureItemExporter.cs" />
+    <None Include="Vendor\**\*.cs;SampleStructureDemo.cs;StructureReader.cs;StructureItemExporter.cs" />
   </ItemGroup>
 
-  <!-- Licensing DLLs are copied next to the .exe, not referenced -->
-  <ItemGroup>
-    <None Include="$(GenesysDir)\hasp_*.dll;$(GenesysDir)\apidsp_*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  <!-- Assemblies the vendor's API guide lists as required. Not copied into the
+       repository; resolved from the installation. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <Reference Include="Vitech.Genesys"><HintPath>$(_GenesysDir)Vitech.Genesys.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Client"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Client.Utilities"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.Utilities.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Common"><HintPath>$(_GenesysDir)Vitech.Genesys.Common.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Logging"><HintPath>$(_GenesysDir)Vitech.Genesys.Logging.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Random"><HintPath>$(_GenesysDir)Vitech.Genesys.Random.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License"><HintPath>$(_GenesysDir)Vitech.Genesys.License.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License.Provider"><HintPath>$(_GenesysDir)Vitech.Genesys.License.Provider.dll</HintPath></Reference>
   </ItemGroup>
+
+  <!-- Sentinel's managed wrapper hasp_net_windows.dll comes across as an assembly
+       reference, but it P/Invokes a native library that MSBuild does not track, so
+       without this the licence call fails with HaspDotNetDllBroken. Globbed rather
+       than named because the suffix is Vitech's vendor code. apidsp_windows*.dll
+       is copied for the same reason; Vitech's own API samples ship all of these
+       beside their executables. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <None Include="$(_GenesysDir)hasp_windows*.dll;$(_GenesysDir)apidsp_windows*.dll;$(_GenesysDir)Vitech.Genesys*.dll;$(_GenesysDir)Microsoft.CodeAnalysis*.dll;$(_GenesysDir)System.Collections.Immutable.dll;$(_GenesysDir)System.Reflection.Metadata.dll;$(_GenesysDir)System.Composition*.dll;$(_GenesysDir)System.Threading.Tasks.Extensions.dll;$(_GenesysDir)System.Runtime.CompilerServices.Unsafe.dll;$(_GenesysDir)System.Text.Encoding.CodePages.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+
+  <!-- Make the outcome visible. Without these, a wrong GenesysInstallDir builds
+       the fake-only configuration and reports success, which is indistinguishable
+       from a real vendor build. -->
+  <Target Name="ReportGenesysFound" BeforeTargets="CoreCompile" Condition="'$(HasGenesys)' == 'true'">
+    <Message Importance="high" Text="GENESYS Client API found at $(_GenesysDir) - compiling Vendor\." />
+  </Target>
+
+  <Target Name="WarnGenesysMissing" BeforeTargets="CoreCompile" Condition="'$(GenesysInstallDir)' != '' And '$(HasGenesys)' != 'true'">
+    <Warning Text="GenesysInstallDir was set to '$(GenesysInstallDir)' (resolved to '$(_GenesysDir)') but Vitech.Genesys.Client.dll was not found there. Vendor\ is excluded and only the in-memory fake is being built." />
+  </Target>
 
 </Project>

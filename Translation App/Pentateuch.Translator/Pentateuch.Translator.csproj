@@ -1,25 +1,42 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Reads and writes source code with Roslyn. Targets modern .NET; it does not
+       reference the GENESYS assemblies, so it builds and runs with no GENESYS
+       installation and no licence (NFR-6, V-12).
+
+       Package versions are pinned to one Roslyn release so that the C#, Visual
+       Basic and workspace assemblies agree. 5.9.0 is the release this repository
+       already built against. Do not lower it without cleaning bin\ first: the
+       MSBuild workspace's BuildHost files are copied only when newer, so an older
+       release leaves the newer BuildHost in place and opening a project then
+       times out. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <RootNamespace>Pentateuch.Translator</RootNamespace>
+    <AssemblyName>Pentateuch.Translator</AssemblyName>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <RoslynVersion>5.9.0</RoslynVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Pentateuch.Absyn\Pentateuch.Absyn.csproj" />
   </ItemGroup>
 
-  <!-- Roslyn (all three must stay on the same version) -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.9.0" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.9.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.VisualBasic" Version="$(RoslynVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(RoslynVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.VisualBasic.Workspaces" Version="$(RoslynVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="$(RoslynVersion)" />
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.7.8" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Input for the Roslyn test in Program.cs; copied next to the program when it builds -->
+    <!-- Input for RoslynSchemaDemo, copied next to the program when it builds -->
     <None Update="schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
