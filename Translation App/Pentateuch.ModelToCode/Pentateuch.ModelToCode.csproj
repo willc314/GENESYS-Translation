@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Model to code, step 1: read a function's structure (its FFBD / EFFBD /
+       activity flow) out of GENESYS. Unfinished: it prints the structure and
+       stops there. Started from Vitech's StructureTraversalSample, kept in this
+       repository under "Sample API".
+
+       References the GENESYS Client API, so it targets .NET Framework 4.8 and
+       needs a local installation, found the same way as Pentateuch.Genesys:
+           dotnet build /p:GenesysInstallDir="C:\Program Files\Vitech\GENESYS 2026 University Edition"
+       or an environment variable of that name. Without it the project still
+       builds, into a program that only says the installation is missing. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Pentateuch.ModelToCode</RootNamespace>
+    <AssemblyName>Pentateuch.ModelToCode</AssemblyName>
+    <Nullable>disable</Nullable>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>x64</PlatformTarget>
+    <_GenesysDir Condition="'$(GenesysDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == '' And '$(GenesysInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysInstallDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == ''">C:\Program Files\Vitech\GENESYS 2026 University Edition\</_GenesysDir>
+    <HasGenesys Condition="'$(_GenesysDir)' != '' And Exists('$(_GenesysDir)Vitech.Genesys.Client.dll')">true</HasGenesys>
+    <DefineConstants Condition="'$(HasGenesys)' == 'true'">$(DefineConstants);GENESYS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\Pentateuch.Genesys\App.config" Link="App.config" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <Reference Include="Vitech.Genesys"><HintPath>$(_GenesysDir)Vitech.Genesys.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Client"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Client.Utilities"><HintPath>$(_GenesysDir)Vitech.Genesys.Client.Utilities.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Common"><HintPath>$(_GenesysDir)Vitech.Genesys.Common.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Logging"><HintPath>$(_GenesysDir)Vitech.Genesys.Logging.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.Random"><HintPath>$(_GenesysDir)Vitech.Genesys.Random.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License"><HintPath>$(_GenesysDir)Vitech.Genesys.License.dll</HintPath></Reference>
+    <Reference Include="Vitech.Genesys.License.Provider"><HintPath>$(_GenesysDir)Vitech.Genesys.License.Provider.dll</HintPath></Reference>
+  </ItemGroup>
+
+  <!-- The native licensing libraries, copied for the reason given in Pentateuch.Genesys.csproj. -->
+  <ItemGroup Condition="'$(HasGenesys)' == 'true'">
+    <None Include="$(_GenesysDir)hasp_windows*.dll;$(_GenesysDir)apidsp_windows*.dll;$(_GenesysDir)Vitech.Genesys*.dll;$(_GenesysDir)Microsoft.CodeAnalysis*.dll;$(_GenesysDir)System.Collections.Immutable.dll;$(_GenesysDir)System.Reflection.Metadata.dll;$(_GenesysDir)System.Composition*.dll;$(_GenesysDir)System.Threading.Tasks.Extensions.dll;$(_GenesysDir)System.Runtime.CompilerServices.Unsafe.dll;$(_GenesysDir)System.Text.Encoding.CodePages.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+
+  <Target Name="WarnGenesysMissing" BeforeTargets="CoreCompile" Condition="'$(HasGenesys)' != 'true'">
+    <Warning Text="GENESYS Client API not found (set GenesysInstallDir). Pentateuch.ModelToCode is built as a stub that cannot read a model." />
+  </Target>
+
+</Project>

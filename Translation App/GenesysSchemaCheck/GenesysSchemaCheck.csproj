@@ -23,6 +23,7 @@
          lets the backslash escape the closing quote. -->
     <_GenesysDir Condition="'$(GenesysDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysDir)'))</_GenesysDir>
     <_GenesysDir Condition="'$(_GenesysDir)' == '' And '$(GenesysInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GenesysInstallDir)'))</_GenesysDir>
+    <_GenesysDir Condition="'$(_GenesysDir)' == ''">C:\Program Files\Vitech\GENESYS 2026 University Edition\</_GenesysDir>
     <HasGenesys Condition="'$(_GenesysDir)' != '' And Exists('$(_GenesysDir)Vitech.Genesys.Client.dll')">true</HasGenesys>
   </PropertyGroup>
 
