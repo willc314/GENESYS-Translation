@@ -2,10 +2,12 @@ name: CI
 
 # Builds what can be built without a GENESYS installation.
 #
-# Two of the four projects are deliberately NOT built here:
+# The .NET Framework projects are deliberately NOT built here:
 #
-#   Pentateuch.Genesys    net48, references the Vitech Client API assemblies
-#   GenesysSchemaCheck    net48, same
+#   Pentateuch.Genesys       net48, references the Vitech Client API assemblies
+#   Pentateuch.GenesysAddin  net48, Windows Forms, same
+#   Pentateuch.ModelToCode   net48, same
+#   GenesysSchemaCheck       net48, same
 #
 # Those assemblies are licensed, are not in this repository, and must never be
 # committed, so no runner can resolve them.

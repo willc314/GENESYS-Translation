@@ -1,109 +1,154 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Vitech.Genesys.Client;
-using Vitech.Genesys.Common;
-using Pentateuch.Absyn.Behaviour;
+using Pentateuch.Genesys.Fake;
 
 namespace Pentateuch.Genesys
 {
-    class Program
+    /// <summary>
+    /// The GENESYS side as a program of its own. The translator starts it and
+    /// speaks to it over standard input and output, it is not meant to be run by
+    /// hand.
+    ///
+    ///   Pentateuch.Genesys.exe                      serve requests against the local GENESYS repository
+    ///   Pentateuch.Genesys.exe --fake               serve them against an empty in-memory project (no licence)
+    ///   Pentateuch.Genesys.exe --fake --store FILE  the same, with the project kept in FILE between runs
+    ///   Pentateuch.Genesys.exe --probe              prove create, update and delete on a real project (risk R-1)
+    ///   Pentateuch.Genesys.exe --verify-structure   write every construct through the adapter, read it back, clean up
+    ///   Pentateuch.Genesys.exe --verify-project     make a project through the adapter, use it, remove it again
+    ///   Pentateuch.Genesys.exe --structure          read a function's behaviour structure (read only)
+    ///   Pentateuch.Genesys.exe --api                print the structure API's real signatures (no connection)
+    ///   Pentateuch.Genesys.exe --write-structure    build a structure, read it back, clean up
+    ///   Pentateuch.Genesys.exe --sample [PROJECT [FUNCTION]]
+    ///                                               Vitech's structure traversal sample beside the same structure as
+    ///                                               Pentateuch.Absyn, the run behind Section 9.5 of the design document
+    /// </summary>
+    public static class Program
     {
-        /// <summary>
-        /// This application demonstrates the traversal of an entity's structure model which is comprised of collection of branches and constructs
-        /// that make up the function flow model used by the FFBD, EFFBD, and Activity diagrams.
-        /// </summary>
-        /// <param name="args">The arguments.</param>
-        static void Main(string[] args)
+        public static int Main(string[] args)
         {
-            // TODO: Update credentials to match your environment.
-            string userName = "Administrator";
-            string password = "admin";
-
-            Console.WriteLine("Loading model...");
-
-            // Create a client root object to work with. The client will internally cache data as it is pulled from the service for efficiency.
-            using (ClientModel client = new ClientModel())
+            try
             {
-                // Get the configuration for the local repository.
-                RepositoryConfiguration repositoryConfiguration = client.GetKnownRepositories().LocalRepository;
-                GenesysClientCredentials credentials = new GenesysClientCredentials(userName, password, AuthenticationType.GENESYS);
-
-                try
+                if (args.Contains("--sample"))
                 {
-                    // This operation will call the service to authenticate the user.
-                    repositoryConfiguration.Login(credentials);
+#if GENESYS
+                    SampleStructureDemo.Run(args.Where(a => a != "--sample").ToArray());
+                    return 0;
+#else
+                    throw new RepositoryException("--sample needs a build with GenesysInstallDir set.");
+#endif
                 }
-                catch (Exception ex)
+                if (args.Contains("--verify-project"))
                 {
-                    Console.WriteLine("An error occurred during the login process: " + ex.Message);
-                    Console.WriteLine("Press ENTER to exit.");
-                    Console.ReadLine();
-                    return;
+#if GENESYS
+                    return Vendor.ProjectProbe.Run(args);
+#else
+                    throw new RepositoryException("--verify-project needs a build with GenesysInstallDir set.");
+#endif
                 }
-
-                // TODO: Replace the string below with the name of the target project (or pass it as the first argument).
-                var projectName = args.Length > 0 ? args[0] : "SAMPLE: Fast Food";
-
-                // TODO: Replace the string below with the name of the target entity (or pass it as the second argument).
-                var entityName = args.Length > 1 ? args[1] : "Operate FF Restaurant";
-
-                // TODO: Replace the ID below with the ID of the class of entity referenced above.
-                // Note that only subclasses of ProcessingUnit have a structure.
-                var entityDefinitionId = EntityDefinitionConstants.Function;
-
-                var repository = repositoryConfiguration.GetRepository();
-                var project = repository.GetProject(projectName);
-                var entity = project.GetEntity(entityName, EntityDefinitionConstants.Function);
-                var structure = entity.GetStructure();
-                if (structure == null)
+                if (args.Contains("--verify-structure"))
                 {
-                    Console.WriteLine(string.Format("Entity \"{0}\" does not contain a structure model. Only ProcessingUnits have structures.", entity.Name));
-                    Console.WriteLine("Press ENTER to exit.");
-                    Console.ReadLine();
-                    return;
+#if GENESYS
+                    return Vendor.StructureAdapterProbe.Run(args);
+#else
+                    throw new RepositoryException("--verify-structure needs a build with GenesysInstallDir set.");
+#endif
                 }
-
-                Console.WriteLine(string.Format("Structure output for entity \"{0}\"", entity.Name));
-                Console.WriteLine("Structure items:");
-
-                // Structure items implement the visitor software pattern and therefore respond to the Accept(IStructureItemVisitor visitor) method
-                // which has been implemented in the StructureItemExporter class referenced below.
-                var exporter = new StructureItemExporter();
-
-                // Iterate through each item in the structure and output some information about each branch/construct.
-                foreach (IStructureItem item in structure.GetItems<IStructureItem>())
+                if (args.Contains("--write-structure"))
                 {
-                    item.Accept(exporter);
+#if GENESYS
+                    return Vendor.WriteStructureProbe.Run(args);
+#else
+                    throw new RepositoryException("--write-structure needs a build with GenesysInstallDir set.");
+#endif
                 }
-
-                // The same traversal again, building the shared vocabulary instead of
-                // printing. Showing both puts what GENESYS reported beside what we built
-                // from it, so a disagreement is visible rather than assumed.
-                var reader = new StructureReader();
-                foreach (IStructureItem item in structure.GetItems<IStructureItem>())
+                if (args.Contains("--api"))
                 {
-                    item.Accept(reader);
+#if GENESYS
+                    return Vendor.ApiDump.Run(args);
+#else
+                    throw new RepositoryException("--api needs a build with GenesysInstallDir set.");
+#endif
                 }
-
-                var assembled = StructureAssembler.Assemble(reader.Items, entity.Name);
-
-                Console.WriteLine();
-                Console.WriteLine("The same structure as Pentateuch.Absyn:");
-                Console.Write(StructurePrinter.Print(assembled.Root));
-
-                if (assembled.Diagnostics.Count > 0)
+                if (args.Contains("--structure"))
                 {
-                    Console.WriteLine();
-                    Console.WriteLine("Not mapped:");
-                    foreach (var diagnostic in assembled.Diagnostics) Console.WriteLine("  " + diagnostic);
+#if GENESYS
+                    return Vendor.StructureProbe.Run(args);
+#else
+                    throw new RepositoryException("--structure needs a build with GenesysInstallDir set.");
+#endif
                 }
+                if (args.Contains("--probe")) return Probe(args);
+                using (var repository = Open(args))
+                {
+                    new HostLoop(repository).Run(Console.In, Console.Out);
+                }
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Pentateuch.Genesys: " + ex.Message);
+                for (var inner = ex.InnerException; inner != null; inner = inner.InnerException)
+                    Console.Error.WriteLine("  caused by " + inner.GetType().Name + ": " + inner.Message);
+                return 1;
+            }
+        }
 
-                Console.WriteLine();
-                Console.WriteLine("Press ENTER to exit.");
-                Console.ReadLine();
+        private static IGenesysRepository Open(string[] args)
+        {
+            if (args.Contains("--fake"))
+            {
+                var at = Array.IndexOf(args, "--store");
+                if (at < 0) return new InMemoryGenesysRepository();
+                if (at + 1 >= args.Length) throw new RepositoryException("--store needs a file name.");
+                return InMemoryGenesysRepository.OpenFile(args[at + 1]);
+            }
+#if GENESYS
+            return new Vendor.VitechGenesysRepository();
+#else
+            throw new RepositoryException("this build has no GENESYS Client API in it. Build with GenesysInstallDir "
+                + "pointing at a GENESYS installation, or run with --fake.");
+#endif
+        }
+
+        /// <summary>
+        /// The first thing to run on a licensed machine: one entity created, updated,
+        /// related and deleted through the Client API. Assumption A-1 stands or falls
+        /// here. --probe --project NAME [--user U --password P] [--class Function]
+        /// </summary>
+        private static int Probe(string[] args)
+        {
+            Func<string, string, string> option = (name, fallback) =>
+            {
+                var at = Array.IndexOf(args, name);
+                return at >= 0 && at + 1 < args.Length ? args[at + 1] : fallback;
+            };
+            var className = option("--class", "Function");
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            using (var repository = Open(args))
+            {
+                Console.WriteLine("1. connect");
+                repository.Connect(option("--user", ""), option("--password", ""));
+                Console.WriteLine("2. open project");
+                repository.OpenProject(option("--project", ""));
+                Console.WriteLine("3. create two " + className + " entities");
+                var a = repository.CreateEntity(className, "Pentateuch probe A " + stamp);
+                var b = repository.CreateEntity(className, "Pentateuch probe B " + stamp);
+                Console.WriteLine("   created " + a + " and " + b);
+                Console.WriteLine("4. update an attribute and read it back");
+                repository.SetAttribute(a, "description", "written by the probe");
+                var read = repository.GetAttribute(a, "description");
+                Console.WriteLine("   description = " + read);
+                Console.WriteLine("5. relate them (decomposed by) and read the relationship back");
+                repository.CreateRelationship("decomposed by", a, b);
+                Console.WriteLine("   targets: " + string.Join(", ", repository.GetTargets(a, "decomposed by").Select(t => t.Name)));
+                Console.WriteLine("6. delete both");
+                repository.DeleteEntity(b);
+                repository.DeleteEntity(a);
+                var ok = read == "written by the probe";
+                Console.WriteLine(ok ? "A-1 holds for entities and relationships on this project."
+                                     : "The attribute did not read back as written.");
+                Console.WriteLine("Not covered by this probe: writing a function's structure (its behaviour constructs).");
+                return ok ? 0 : 1;
             }
         }
     }
